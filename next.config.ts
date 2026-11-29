@@ -3,6 +3,9 @@ import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  // Drops the "X-Powered-By: Next.js" response header — free framework
+  // fingerprinting for an attacker, no upside for anyone else.
+  poweredByHeader: false,
   images: {
     remotePatterns: [
       // Google profile pictures
@@ -11,6 +14,28 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.supabase.co" },
       { protocol: "https", hostname: "*.supabase.in" },
     ],
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Vercel already sends a baseline HSTS header; this is the same
+          // directive made explicit in code (not dependent on platform
+          // defaults) plus includeSubDomains/preload, which Vercel's own
+          // default doesn't add.
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // No legitimate reason for any page here to render inside another
+          // site's iframe (no embed/widget feature exists).
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Opt out of browser features this app never uses, rather than
+          // leaving every permission at its (permissive) default.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
   },
 };
 
