@@ -32,7 +32,9 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Opt out of browser features this app never uses, rather than
           // leaving every permission at its (permissive) default.
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          // camera=(self), not camera=() — src/app/scanner/page.tsx uses
+          // getUserMedia (via html5-qrcode) for QR scanning.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
         ],
       },
     ];
