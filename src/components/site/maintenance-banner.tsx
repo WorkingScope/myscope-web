@@ -19,10 +19,14 @@ import { AlertTriangle } from "lucide-react"
  */
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
-// Re-poll cadence in ms. We accept a small lag between flipping the toggle
-// in admin and visitors seeing the change (~1 min worst case on top of the
-// 30s server cache). The cost of polling more aggressively isn't worth it.
-const POLL_MS = 60_000
+// Re-poll cadence in ms. This banner is mounted in the root layout and polls
+// from every open tab on every route, site-wide, for as long as the tab stays
+// open — so the interval matters more than most. We accept a small lag
+// between flipping the toggle in admin and visitors seeing the change
+// (~5-6 min worst case on top of the 30s server cache); a maintenance notice
+// doesn't need sub-minute freshness, and the previous 60s cadence was pure
+// overhead for a banner that's off almost all the time.
+const POLL_MS = 300_000
 
 interface MaintenanceState {
   enabled: boolean
