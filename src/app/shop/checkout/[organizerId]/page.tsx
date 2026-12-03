@@ -511,7 +511,7 @@ export default function CheckoutPage() {
                   <span>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/Images/payment.jpeg" alt="Card, Wallets & Banking" className="h-6 w-auto rounded object-contain" />
-                    <span className="mt-1 block text-xs text-muted-foreground">Visa, Mastercard, UnionPay, Amex</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">Visa, Mastercard, UnionPay, AMEX</span>
                   </span>
                 </label>
                 {kokoAvailable && (
