@@ -30,7 +30,7 @@ const SECTIONS: { h: string; p: string[] }[] = [
   {
     h: "3. Payments",
     p: [
-      "Payments are processed by our payment partner (Seylan Bank's MPGS payment gateway). We do not store your full card details on our servers; card data is handled by the payment provider under their own security standards.",
+      "Payments are processed by our payment partner (Dialog Pay Business). We do not store your full card details on our servers; card data is handled by the payment provider under their own security standards.",
     ],
   },
   {

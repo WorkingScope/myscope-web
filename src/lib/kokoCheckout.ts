@@ -1,7 +1,8 @@
 /**
  * Launches Koko (BNPL) checkout.
  *
- * Unlike MPGS's SDK overlay, Koko is a redirect flow: the backend
+ * Koko is a redirect flow (unlike Dialog, which hands back a ready-to-use
+ * URL — see dialogCheckout.ts): the backend
  * (/api/payments/initialize-event-koko) returns a signed field set and the
  * action URL, and the BROWSER form-POSTs it to Koko's hosted page. Koko reads
  * application/x-www-form-urlencoded, which is exactly what a native form POST

@@ -18,14 +18,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { CheckoutSteps } from '@/components/checkout/checkout-steps';
-import { launchMpgsCheckout } from '@/lib/mpgsCheckout';
+import { launchDialogCheckout } from '@/lib/dialogCheckout';
 import { launchKokoCheckout } from '@/lib/kokoCheckout';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 // Koko (BNPL) is opt-in: the payment-method chooser only appears once this is
 // set, so we don't show a broken option before the merchant's Koko creds are
-// live on the API. Card (MPGS) is always available.
+// live on the API. Card (Dialog) is always available.
 const KOKO_ENABLED = process.env.NEXT_PUBLIC_KOKO_ENABLED === 'true';
 
 interface Booking {
@@ -138,7 +138,7 @@ export default function EventBookingDetailPage() {
  const [paymentError, setPaymentError] = useState('');
  const [cancelling, setCancelling] = useState(false);
  const [paying, setPaying] = useState(false);
- // 'card' → MPGS; 'koko' → Koko BNPL. Only user-selectable when kokoAvailable.
+ // 'card' → Dialog; 'koko' → Koko BNPL. Only user-selectable when kokoAvailable.
  const [paymentMethod, setPaymentMethod] = useState<'card' | 'koko'>('card');
  // Global feature flag AND the admin's per-event override — both must allow
  // Koko for this event to offer it. Server-side (initializeEventPaymentKoko)
@@ -186,7 +186,7 @@ export default function EventBookingDetailPage() {
   if (p) setPaymentResult(p);
  }, []);
 
- // When the user lands back from MPGS with ?payment=success but the
+ // When the user lands back from Dialog with ?payment=success but the
  // booking is still Pending, the webhook either hasn't arrived yet or was
  // missed (e.g. Render free-tier cold start). Poll /reconcile a few times
  // so we self-heal instead of leaving the user staring at "Pending".
@@ -491,26 +491,12 @@ export default function EventBookingDetailPage() {
     return;
    }
 
-   const { sessionId, checkoutJsUrl } = body.data;
-   await launchMpgsCheckout({
-    sessionId,
-    checkoutJsUrl,
-    // These fire only for problems BEFORE the browser leaves for MPGS
-    // (bad session, SDK config errors) — we're still on this page then.
-    // Success/cancel/decline all redirect to returnUrl (set server-side)
-    // and land back on this same page via the reload after redirect.
-    onCancel: () => setPaying(false),
-    onError: (err) => {
-     console.error('MPGS checkout error:', err);
-     setPaymentError('Payment failed. Please try again.');
-     setPaying(false);
-    },
-   });
-   // showPaymentPage() redirects the whole browser to MPGS on success; the
-   // above callbacks only fire for a pre-redirect failure, so nothing else
-   // runs here in the normal flow.
+   // Dialog's checkoutUrl is ready to redirect to immediately — success/
+   // cancel/decline all route back to redirectUrl (set server-side) and
+   // land back on this same page via the reload after redirect.
+   launchDialogCheckout({ checkoutUrl: body.data.checkoutUrl });
   } catch (err) {
-   console.error('MPGS checkout error:', err);
+   console.error('Dialog checkout error:', err);
    setPaymentError('Payment failed. Please try again.');
    setPaying(false);
   }
@@ -552,7 +538,7 @@ export default function EventBookingDetailPage() {
       (paid + reconciled) since the strip is no longer informative. */}
     {!isConfirmed && <CheckoutSteps activeIndex={1} />}
 
-    {/* Payment result banners (shown after MPGS redirect-back) */}
+    {/* Payment result banners (shown after Dialog redirect-back) */}
     {paymentResult === 'success' && !isConfirmed && (
      <div className="mb-4 flex items-center gap-2 p-3 text-sm font-inter border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
       {reconciling && <Loader className="w-4 h-4 animate-spin shrink-0" />}

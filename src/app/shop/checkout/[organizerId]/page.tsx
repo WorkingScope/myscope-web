@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input"
 import { useShopCart } from "@/lib/shopCart"
 import { useAuth } from "@/context/AuthContext"
 import { cn } from "@/lib/utils"
-import { launchMpgsCheckout } from "@/lib/mpgsCheckout"
+import { launchDialogCheckout } from "@/lib/dialogCheckout"
 import { launchKokoCheckout } from "@/lib/kokoCheckout"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
@@ -84,7 +84,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState("")
 
-  // 'card' → MPGS; 'koko' → Koko BNPL (only user-selectable when KOKO_ENABLED).
+  // 'card' → Dialog; 'koko' → Koko BNPL (only user-selectable when KOKO_ENABLED).
   const [paymentMethod, setPaymentMethod] = React.useState<"card" | "koko">("card")
 
   // Customer-visible convenience fee %. Same public endpoint the event
@@ -242,8 +242,8 @@ export default function CheckoutPage() {
   }
 
   // -------------------------------------------------------------------------
-  // Submit: create order on server, then launch MPGS's Hosted Checkout
-  // overlay. Mirrors event-payment hand-off.
+  // Submit: create order on server, then launch Dialog's hosted checkout
+  // page. Mirrors event-payment hand-off.
   // -------------------------------------------------------------------------
   const submit = async () => {
     setError("")
@@ -328,26 +328,15 @@ export default function CheckoutPage() {
         return
       }
 
-      // 3) Launch MPGS's Hosted Checkout. showPaymentPage() redirects the
-      //    whole browser to MPGS; MPGS redirects back to returnUrl (set
-      //    server-side) regardless of outcome — success/cancel/decline are
-      //    all told apart server-side via retrieveOrder().
+      // 3) Launch Dialog's hosted checkout page. Dialog redirects back to
+      //    redirectUrl (set server-side) regardless of outcome —
+      //    success/cancel/decline are all told apart server-side via
+      //    getTransaction().
       // Clear local cart now so the user doesn't see stale items on return.
       // Server already holds the stock; even if the user aborts payment the
       // order's status will flip to Cancelled and stock releases.
       clear()
-      await launchMpgsCheckout({
-        sessionId: payData.data.sessionId,
-        checkoutJsUrl: payData.data.checkoutJsUrl,
-        // These fire only for a pre-redirect failure (bad session, SDK
-        // config error) — we're still on this page then.
-        onCancel: () => setSubmitting(false),
-        onError: (err) => {
-          console.error("MPGS checkout error:", err)
-          setError("Payment failed. Please try again.")
-          setSubmitting(false)
-        },
-      })
+      launchDialogCheckout({ checkoutUrl: payData.data.checkoutUrl })
     } catch (err) {
       console.error("Shop checkout submit error:", err)
       setError("Payment failed. Please try again.")
@@ -603,7 +592,7 @@ export default function CheckoutPage() {
 
               <p className="flex items-center justify-center gap-1 text-[10px] text-muted-foreground">
                 <Lock className="h-2.5 w-2.5" />
-                {isKoko ? "Buy Now, Pay Later via KOKO" : "Secure payment via Seylan MPGS"}
+                {isKoko ? "Buy Now, Pay Later via KOKO" : "Secure payment via Dialog"}
               </p>
             </div>
           </aside>

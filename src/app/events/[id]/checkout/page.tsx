@@ -34,13 +34,13 @@ import {
   type SeatMapTier,
 } from "@/components/events/seat-map-picker"
 import { pickBestOffer, type EventOffer } from "@/lib/offers"
-import { launchMpgsCheckout } from "@/lib/mpgsCheckout"
+import { launchDialogCheckout } from "@/lib/dialogCheckout"
 import { launchKokoCheckout } from "@/lib/kokoCheckout"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
 // Koko (BNPL) is opt-in — the KOKO payment option only appears when this is
-// set. Card (MPGS) is always available.
+// set. Card (Dialog) is always available.
 const KOKO_ENABLED = process.env.NEXT_PUBLIC_KOKO_ENABLED === "true"
 
 interface TicketType {
@@ -118,7 +118,7 @@ function CheckoutPageInner() {
  // page), so we map: step 0 → activeIndex 0, step 1 → activeIndex 1.
  const [step, setStep] = React.useState<0 | 1>(0)
  // Selected payment gateway on the merged (billing + payment) step. 'card' →
- // MPGS; 'koko' → Koko BNPL (only user-selectable when KOKO_ENABLED).
+ // Dialog; 'koko' → Koko BNPL (only user-selectable when KOKO_ENABLED).
  const [paymentMethod, setPaymentMethod] = React.useState<"card" | "koko">("card")
  // Step-1 transition: validate that the user has actually picked seats /
  // a ticket type before showing the Pay screen, and reset any prior submit
@@ -662,14 +662,7 @@ function CheckoutPageInner() {
     })
     const pbody = await pres.json()
     if (!pbody?.success) { router.push(bookingUrl); return }
-    await launchMpgsCheckout({
-     sessionId: pbody.data.sessionId,
-     checkoutJsUrl: pbody.data.checkoutJsUrl,
-     // These fire only for problems BEFORE the browser leaves for MPGS (bad
-     // session, SDK config) — fall back to the booking page to retry.
-     onCancel: () => router.push(bookingUrl),
-     onError: () => router.push(bookingUrl),
-    })
+    launchDialogCheckout({ checkoutUrl: pbody.data.checkoutUrl })
    } catch {
     // Booking exists but we couldn't start payment — send them to the
     // booking page to retry rather than stranding them here.
