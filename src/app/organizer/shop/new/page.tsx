@@ -40,6 +40,7 @@ export default function NewProductPage() {
         pickup_location:     needsPickup ? (values.pickup_location || null) : null,
         pickup_location_url: needsPickup ? (values.pickup_location_url || null) : null,
         images:              values.images,
+        is_age_restricted:   values.product_type === "event_product" ? values.is_age_restricted : false,
       }
 
       const res = await fetch(`${API_URL}/api/organizer/shop`, {

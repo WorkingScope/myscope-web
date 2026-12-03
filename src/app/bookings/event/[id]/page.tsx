@@ -81,6 +81,18 @@ interface BookingLineItem {
  quantity: number;
 }
 
+interface BookingAddon {
+ id: string;
+ product_id: string;
+ title: string;
+ image: string | null;
+ quantity: number;
+ unit_price: number;
+ line_total: number;
+ status: "pending_payment" | "ready" | "picked_up" | "cancelled";
+ picked_up_at: string | null;
+}
+
 interface BookingResponse {
  booking: Booking;
  event: EventSummary | null;
@@ -93,6 +105,9 @@ interface BookingResponse {
  seating_mode?: string | null;
  // Seats linked to this booking (only present for reserved-mode bookings).
  seats?: BookingSeat[] | null;
+ // Food/liquor/merch add-ons bought alongside this ticket — see
+ // lib/bookingAddons.js. Empty array (not null) when none were purchased.
+ addons?: BookingAddon[];
 }
 
 interface SeatTicket {
@@ -523,7 +538,7 @@ export default function EventBookingDetailPage() {
   );
  }
 
- const { booking, event, ticket_type, seats, line_items } = data;
+ const { booking, event, ticket_type, seats, line_items, addons } = data;
  const isPending = booking.status === 'Pending';
  const isCancelled = booking.status === 'Cancelled';
  const isConfirmed = booking.status === 'Confirmed';
@@ -692,6 +707,39 @@ export default function EventBookingDetailPage() {
         </span>
        </div>
       </div>
+
+      {addons && addons.length > 0 && (
+       <div className="pt-4 border-t border-border">
+        <h3 className="text-sm font-inter font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+         Food & Merch
+        </h3>
+        <ul className="space-y-2">
+         {addons.map((a) => (
+          <li key={a.id} className="flex items-center justify-between gap-3 text-sm">
+           <div className="min-w-0">
+            <span className="text-foreground">{a.title} × {a.quantity}</span>
+           </div>
+           <div className="flex shrink-0 items-center gap-2">
+            <span className="text-muted-foreground">LKR {Number(a.line_total).toLocaleString()}</span>
+            {a.status === "picked_up" ? (
+             <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              Picked up
+             </span>
+            ) : a.status === "ready" ? (
+             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+              Ready for pickup
+             </span>
+            ) : (
+             <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+              Payment pending
+             </span>
+            )}
+           </div>
+          </li>
+         ))}
+        </ul>
+       </div>
+      )}
 
       <div className="pt-4 border-t border-border">
        <h3 className="text-sm font-inter font-semibold text-muted-foreground uppercase tracking-wide mb-2">

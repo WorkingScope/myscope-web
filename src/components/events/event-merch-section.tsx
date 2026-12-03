@@ -19,7 +19,7 @@ interface MerchProduct {
 
 // Section that renders nothing when the event has no published merch — caller
 // doesn't need to gate. Keeps the event page edit to a single import + line.
-export function EventMerchSection({ eventId }: { eventId: string }) {
+export function EventMerchSection({ eventId, eventTitle }: { eventId: string; eventTitle?: string }) {
   const [products, setProducts] = React.useState<MerchProduct[]>([])
   const [loading, setLoading]   = React.useState(true)
 
@@ -47,10 +47,12 @@ export function EventMerchSection({ eventId }: { eventId: string }) {
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-foreground">Event merch</h2>
+        <h2 className="min-w-0 truncate text-base font-semibold text-foreground sm:text-lg">
+          {eventTitle ? `More from ${eventTitle}` : "More from this event"}
+        </h2>
         <Link
           href={`/shop?eventId=${eventId}`}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
           See all <ArrowRight className="h-3 w-3" />
         </Link>

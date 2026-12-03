@@ -633,7 +633,7 @@ export default function EventDetailsPage() {
 
      {/* Event merch — renders only when the event has published shop products
        attached. Self-gating; no parent guard needed. */}
-     <EventMerchSection eventId={event.id || event._id} />
+     <EventMerchSection eventId={event.id || event._id} eventTitle={event.title} />
 
      {/* Organizer card — sources ONLY from organizer_profiles. Desktop
        copy lives here in the main column; the mobile copy renders

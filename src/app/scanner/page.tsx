@@ -19,6 +19,13 @@ interface ScanResult {
   event: { title: string } | null;
 }
 
+interface ScanAddon {
+  id: string;
+  title: string;
+  quantity: number;
+  status: 'pending_payment' | 'ready' | 'picked_up';
+}
+
 export default function ScannerPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -27,6 +34,13 @@ export default function ScannerPage() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [cameraError, setCameraError] = useState('');
+
+  // Food/liquor/merch add-ons tied to the scanned booking, if any — fetched
+  // via /api/scanner/lookup right after check-in succeeds (same token).
+  const [addons, setAddons] = useState<ScanAddon[]>([]);
+  const [bookingId, setBookingId] = useState<string | null>(null);
+  const [selectedAddonIds, setSelectedAddonIds] = useState<Set<string>>(new Set());
+  const [handingOver, setHandingOver] = useState(false);
 
   // Refs to hold the live scanner instance so we can stop it
   const scannerRef = useRef<import('html5-qrcode').Html5Qrcode | null>(null);
@@ -101,6 +115,23 @@ export default function ScannerPage() {
       if (body?.success) {
         setResult(body.data as ScanResult);
         setScanState('success');
+
+        // Best-effort: surface any pending food/liquor/merch add-ons for this
+        // booking in the same screen. Never blocks the check-in itself on
+        // failure — this is purely additive info for gate staff.
+        try {
+          const lookupRes = await fetch(`${API_URL}/api/scanner/lookup`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token }),
+          });
+          const lookupBody = await lookupRes.json();
+          if (lookupBody?.success) {
+            setBookingId(lookupBody.data.booking.id as string);
+            setAddons((lookupBody.data.addons ?? []) as ScanAddon[]);
+          }
+        } catch { /* add-ons are optional context — ignore failures */ }
       } else {
         setErrorMsg(body?.message || 'Check-in failed.');
         setScanState('error');
@@ -111,9 +142,42 @@ export default function ScannerPage() {
     }
   };
 
+  const toggleAddon = (id: string) => {
+    setSelectedAddonIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const handOverSelected = async () => {
+    if (!bookingId || selectedAddonIds.size === 0) return;
+    setHandingOver(true);
+    try {
+      const res = await fetch(`${API_URL}/api/scanner/addons/handover`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ booking_id: bookingId, addon_item_ids: [...selectedAddonIds] }),
+      });
+      const body = await res.json();
+      if (body?.success) {
+        const handedOverIds = new Set((body.data?.handed_over ?? []).map((h: { id: string }) => h.id));
+        setAddons((prev) => prev.map((a) => (handedOverIds.has(a.id) ? { ...a, status: 'picked_up' } : a)));
+        setSelectedAddonIds(new Set());
+      }
+    } catch { /* leave selection as-is so the user can retry */ }
+    finally {
+      setHandingOver(false);
+    }
+  };
+
   const reset = () => {
     setResult(null);
     setErrorMsg('');
+    setAddons([]);
+    setBookingId(null);
+    setSelectedAddonIds(new Set());
     setScanState('scanning');
   };
 
@@ -215,6 +279,42 @@ export default function ScannerPage() {
               <Row label="Tickets" value={String(result.number_of_tickets)} />
               <Row label="Reference" value={result.booking_reference} />
             </div>
+
+            {addons.length > 0 && (
+              <div className="border-t border-green-500/20 pt-4 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Food & Merch</p>
+                {addons.map((a) => (
+                  <label
+                    key={a.id}
+                    className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm ${
+                      a.status === 'picked_up' ? 'border-gray-700 opacity-50' : 'border-gray-700'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={a.status !== 'ready'}
+                      checked={selectedAddonIds.has(a.id)}
+                      onChange={() => toggleAddon(a.id)}
+                      className="h-4 w-4 accent-purple-500"
+                    />
+                    <span className="flex-1 text-white">{a.title} × {a.quantity}</span>
+                    <span className="text-xs text-gray-400">
+                      {a.status === 'picked_up' ? 'Picked up' : a.status === 'ready' ? 'Ready' : 'Payment pending'}
+                    </span>
+                  </label>
+                ))}
+                {addons.some((a) => a.status === 'ready') && (
+                  <button
+                    type="button"
+                    onClick={handOverSelected}
+                    disabled={selectedAddonIds.size === 0 || handingOver}
+                    className="w-full py-2.5 rounded-xl text-sm font-semibold text-white bg-purple-600/30 hover:bg-purple-600/40 border border-purple-500/30 transition-colors disabled:opacity-40"
+                  >
+                    {handingOver ? 'Handing over…' : `Hand over selected (${selectedAddonIds.size})`}
+                  </button>
+                )}
+              </div>
+            )}
 
             <button
               type="button"

@@ -57,6 +57,7 @@ interface Product {
   pickup_location: string | null
   pickup_location_url: string | null
   images: string[]
+  is_age_restricted: boolean
   status: ProductStatus
   approved_at: string | null
   rejection_reason: string | null
@@ -131,6 +132,7 @@ export default function EditProductPage() {
         pickup_location:     needsPickup ? (values.pickup_location || null) : null,
         pickup_location_url: needsPickup ? (values.pickup_location_url || null) : null,
         images:              values.images,
+        is_age_restricted:   values.product_type === "event_product" ? values.is_age_restricted : false,
       }
 
       const res = await fetch(`${API_URL}/api/organizer/shop/${id}`, {
@@ -249,6 +251,7 @@ export default function EditProductPage() {
     pickup_location:     product.pickup_location ?? "",
     pickup_location_url: product.pickup_location_url ?? "",
     images:              Array.isArray(product.images) ? product.images : [],
+    is_age_restricted:   !!product.is_age_restricted,
   }
 
   const meta = STATUS_META[product.status]

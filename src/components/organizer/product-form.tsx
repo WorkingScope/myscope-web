@@ -20,6 +20,11 @@ export type ProductFormValues = {
   pickup_location: string
   pickup_location_url: string
   images: string[]
+  // Liquor/alcohol items only — triggers the mandatory 18+ checkbox + NIC
+  // cross-check at ticket checkout. Food/merch are unaffected. Only
+  // meaningful for product_type: 'event_product' (sold at checkout) — admin
+  // also has to enable add-on sales for the event itself.
+  is_age_restricted: boolean
 }
 
 export type EventOption = {
@@ -57,6 +62,7 @@ const defaults: ProductFormValues = {
   pickup_location:     "",
   pickup_location_url: "",
   images:              [],
+  is_age_restricted:   false,
 }
 
 export function ProductForm({
@@ -255,6 +261,23 @@ export function ProductForm({
             />
           </div>
         </div>
+
+        {values.product_type === "event_product" && (
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-transparent px-3 py-2.5">
+            <input
+              type="checkbox"
+              checked={values.is_age_restricted}
+              onChange={(e) => update("is_age_restricted", e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            />
+            <span>
+              <span className="block text-sm font-medium text-foreground">This is a liquor / alcohol item</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Buyers must confirm they&apos;re 18+ before adding it to a ticket order. Admin also has to enable add-on sales for this event.
+              </span>
+            </span>
+          </label>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { CheckoutSteps } from "@/components/checkout/checkout-steps"
+import { AddonQuickAddCard, type AddonProduct } from "@/components/checkout/addon-modal"
 import {
   SeatMapPicker,
   ZoomControls,
@@ -81,6 +82,10 @@ interface EventDetail {
  // Admin-controlled per-event convenience-fee PERCENTAGE override (fraction,
  // e.g. 0.035 = 3.5%). null/absent = use the platform-wide default.
  convenience_fee_pct?: number | null
+ // Admin-only toggle (PATCH /api/admin/events/:id/addons) — whether food/
+ // liquor/merch add-ons are offered at checkout for this event. Absent on
+ // pre-migration rows; only treat === true as "on".
+ addons_enabled?: boolean
 }
 
 const formatLkr = (n: number) =>
@@ -140,6 +145,53 @@ function CheckoutPageInner() {
   const onPopState = () => setStep(0)
   window.addEventListener("popstate", onPopState)
   return () => window.removeEventListener("popstate", onPopState)
+ }, [])
+
+ // Food/liquor/merch add-ons — only fetched when the admin has enabled them
+ // for this event (events.addons_enabled). Reuses the existing public
+ // "event merch" listing route; checkout-time availability is still
+ // re-validated authoritatively server-side in POST /checkout.
+ const [addonsAvailable, setAddonsAvailable] = React.useState<AddonProduct[]>([])
+ const [selectedAddons, setSelectedAddons] = React.useState<Record<string, number>>({})
+ const [ageConfirmed, setAgeConfirmed] = React.useState(false)
+ const [ageConfirmError, setAgeConfirmError] = React.useState(false)
+
+ React.useEffect(() => {
+  if (!event?.addons_enabled || !eventId) return
+  let cancelled = false
+  ;(async () => {
+   try {
+    const res = await fetch(`${API_URL}/api/shop/events/${eventId}/products`)
+    const data = await res.json()
+    if (cancelled || !data?.success) return
+    const products = (data.data?.products ?? []) as {
+     id: string; title: string; price: number | string; images?: string[]; is_age_restricted?: boolean
+    }[]
+    setAddonsAvailable(products.map((p) => ({
+     id: p.id,
+     title: p.title,
+     price: Number(p.price) || 0,
+     images: Array.isArray(p.images) ? p.images : [],
+     is_age_restricted: !!p.is_age_restricted,
+    })))
+   } catch {
+    // Add-ons are optional — a failed fetch just means no popup, checkout
+    // still works for tickets alone.
+   }
+  })()
+  return () => { cancelled = true }
+ }, [event?.addons_enabled, eventId])
+
+ const selectedAddonLines = React.useMemo(
+  () => addonsAvailable
+   .filter((p) => (selectedAddons[p.id] || 0) > 0)
+   .map((p) => ({ ...p, quantity: selectedAddons[p.id] })),
+  [addonsAvailable, selectedAddons],
+ )
+ const addonSubtotal = selectedAddonLines.reduce((sum, l) => sum + l.price * l.quantity, 0)
+ const hasRestrictedAddonSelected = selectedAddonLines.some((l) => l.is_age_restricted)
+ const handleAddonChange = React.useCallback((productId: string, quantity: number) => {
+  setSelectedAddons((prev) => ({ ...prev, [productId]: quantity }))
  }, [])
 
  // Non-reserved cart: per-tier quantities keyed by ticket_type_id. A tier with
@@ -455,7 +507,9 @@ function CheckoutPageInner() {
  // ordering the server uses at POST /checkout).
  const subtotalAfterOffer = Math.max(0, subtotal - offerDiscount)
  const discount = promoDiscount
- const subtotalAfterDiscount = Math.max(0, subtotalAfterOffer - promoDiscount)
+ // Add-ons are never discounted by a ticket offer/promo — folded in after,
+ // mirroring the server's computation in routes/checkout.js.
+ const subtotalAfterDiscount = Math.max(0, subtotalAfterOffer - promoDiscount) + addonSubtotal
  // Convenience fee is added on top of the (post-discount) subtotal. The %
  // comes from /api/settings/fees so an admin rate change propagates without
  // a deploy. Default to 2% so the UI never renders a zero fee if the public
@@ -547,6 +601,13 @@ function CheckoutPageInner() {
    return
   }
   setTermsError(false)
+  if (hasRestrictedAddonSelected && !ageConfirmed) {
+   // Server re-validates authoritatively (checkbox + NIC cross-check) — this
+   // is just a friendlier block than waiting for the 400 response.
+   setAgeConfirmError(true)
+   return
+  }
+  setAgeConfirmError(false)
 
   let body: Record<string, unknown>
 
@@ -558,6 +619,13 @@ function CheckoutPageInner() {
      .map((r) => ({ name: r.name.trim() || undefined, email: r.email.trim() || undefined }))
      .filter((r) => r.email || r.name)
    : []
+
+  const addonBodyFields = selectedAddonLines.length
+   ? {
+      addon_items: selectedAddonLines.map((l) => ({ product_id: l.id, quantity: l.quantity })),
+      ...(hasRestrictedAddonSelected ? { age_confirmed: ageConfirmed } : {}),
+     }
+   : {}
 
   if (isReserved) {
    const freeQtyTotal = freeSeating.reduce((s, f) => s + f.quantity, 0)
@@ -586,6 +654,7 @@ function CheckoutPageInner() {
     },
     ...(giftPayload.length ? { recipients: giftPayload } : {}),
     ...(promoApplied ? { promo_code: promoApplied.code } : {}),
+    ...addonBodyFields,
    }
   } else {
    if (nonReservedCart.length === 0) {
@@ -605,6 +674,7 @@ function CheckoutPageInner() {
     },
     ...(giftPayload.length ? { recipients: giftPayload } : {}),
     ...(promoApplied ? { promo_code: promoApplied.code } : {}),
+    ...addonBodyFields,
    }
   }
 
@@ -862,6 +932,15 @@ function CheckoutPageInner() {
      {event.layout_image_url && (
       <LayoutImageZoom imageUrl={event.layout_image_url} />
      )}
+
+     {/* Food/liquor/merch add-ons — shown inline right here (not a popup) so
+       buyers can add to their order without leaving this screen. Same
+       selection state is shared with the step-1 copy below. */}
+     <AddonQuickAddCard
+      items={addonsAvailable}
+      selected={selectedAddons}
+      onChange={handleAddonChange}
+     />
      </div>
      </div>
 
@@ -1343,6 +1422,29 @@ function CheckoutPageInner() {
          </label>
         )}
        </div>
+      )}
+
+      {/* 18+ confirmation — only shown when a liquor add-on is in the order.
+          Server re-validates against the NIC in attendee_info as the
+          authoritative check; this checkbox alone can't bypass that. */}
+      {step === 1 && hasRestrictedAddonSelected && (
+       <label className={cn(
+        "flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-sm",
+        ageConfirmError ? "animate-pulse border-destructive" : "border-input",
+       )}>
+        <input
+         type="checkbox"
+         checked={ageConfirmed}
+         onChange={(e) => {
+          setAgeConfirmed(e.target.checked)
+          if (e.target.checked) setAgeConfirmError(false)
+         }}
+         className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+        />
+        <span className={ageConfirmError ? "text-destructive" : "text-foreground"}>
+         I confirm I am 18 years of age or older — required to purchase a liquor item in this order.
+        </span>
+       </label>
       )}
 
       {/* Compulsory Terms & Conditions — right above the pay button, gating it.
