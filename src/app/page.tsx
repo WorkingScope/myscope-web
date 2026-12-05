@@ -218,7 +218,7 @@ export default async function HomePage() {
                 access real-time event insights - all from one powerful platform designed
                 to simplify event management.
               </p>
-              <div className="mt-5 flex justify-center sm:mt-6">
+              <div className="mt-5 flex flex-wrap justify-center gap-3 sm:mt-6">
                 <a
                   href="https://apps.apple.com/lk/app/myscope-client/id6771127791"
                   target="_blank"
@@ -226,8 +226,22 @@ export default async function HomePage() {
                   aria-label="Download MyScope Client on the App Store"
                 >
                   <Image
-                    src="/Images/app-store.png"
+                    src="/Images/appstore.png"
                     alt="Download on the App Store"
+                    width={180}
+                    height={63}
+                    className="h-12 w-auto sm:h-14"
+                  />
+                </a>
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.myscope.organizer&pcampaignid=web_share"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Get MyScope Client on Google Play"
+                >
+                  <Image
+                    src="/Images/playstore.png"
+                    alt="Get it on Google Play"
                     width={180}
                     height={63}
                     className="h-12 w-auto sm:h-14"
