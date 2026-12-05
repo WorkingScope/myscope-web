@@ -846,6 +846,10 @@ function AttendeesTab({ eventId }: { eventId: string }) {
   const [actionMsg, setActionMsg] = React.useState<{ id: string; text: string; tone: "ok" | "err" } | null>(null)
   const [search, setSearch] = React.useState("")
   const [resendTarget, setResendTarget] = React.useState<BookingRow | null>(null)
+  const [refundTarget, setRefundTarget] = React.useState<BookingRow | null>(null)
+  const [refundType, setRefundType] = React.useState<"full" | "percentage" | "fixed">("full")
+  const [refundValue, setRefundValue] = React.useState("")
+  const [refundReason, setRefundReason] = React.useState("")
 
   const fetchBookings = React.useCallback(async () => {
     try {
@@ -877,9 +881,7 @@ function AttendeesTab({ eventId }: { eventId: string }) {
     }
   }
 
-  const refund = async (b: BookingRow) => {
-    const reason = window.prompt("Refund this booking? Optional reason:", "")
-    if (reason === null) return
+  const refund = async (b: BookingRow, type: "full" | "percentage" | "fixed", value: string, reason: string) => {
     setBusyId(b.id)
     setActionMsg(null)
     try {
@@ -889,7 +891,11 @@ function AttendeesTab({ eventId }: { eventId: string }) {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason: reason.trim() || undefined }),
+          body: JSON.stringify({
+            reason: reason.trim() || undefined,
+            refund_type: type,
+            refund_value: type === "full" ? undefined : Number(value),
+          }),
         },
       )
       const body = await res.json()
@@ -905,7 +911,11 @@ function AttendeesTab({ eventId }: { eventId: string }) {
   if (err) return <ErrorBanner message={err} />
   if (!bookings) return <CardSkeleton />
 
-  const confirmedOnly = bookings.filter(b => b.status === "Confirmed")
+  // Refunded bookings stay visible here (shown in red, read-only) rather
+  // than disappearing — the organizer should still see who was refunded,
+  // just not count them toward ticket sales. They're excluded from revenue/
+  // analytics/payouts elsewhere by filtering on status === "Confirmed" there.
+  const confirmedOnly = bookings.filter(b => b.status === "Confirmed" || b.status === "Refunded")
   const q = search.trim().toLowerCase()
   const filtered = q
     ? confirmedOnly.filter(b =>
@@ -936,18 +946,24 @@ function AttendeesTab({ eventId }: { eventId: string }) {
           const partiallyIn = checkedTickets > 0 && checkedTickets < b.number_of_tickets
           // Refund stays blocked once ANY ticket in the booking is used.
           const anyCheckedIn = checkedTickets > 0 || !!b.checked_in_at
+          const isRefunded = b.status === "Refunded"
           const msg = actionMsg?.id === b.id ? actionMsg : null
           return (
-            <li key={b.id} className="flex flex-col gap-3 rounded-xl bg-card shadow-sm dark:ring-1 dark:ring-white/10 p-4 sm:flex-row sm:items-start sm:justify-between">
+            <li key={b.id} className={cn("flex flex-col gap-3 rounded-xl bg-card shadow-sm dark:ring-1 dark:ring-white/10 p-4 sm:flex-row sm:items-start sm:justify-between", isRefunded && "opacity-75")}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-foreground">{name}</span>
-                  {fullyIn && (
+                  <span className={cn("font-semibold", isRefunded ? "text-destructive" : "text-foreground")}>{name}</span>
+                  {isRefunded && (
+                    <Badge variant="destructive">
+                      <RefreshCw className="h-3 w-3" /> Refunded
+                    </Badge>
+                  )}
+                  {!isRefunded && fullyIn && (
                     <Badge variant="success">
                       <CheckCircle2 className="h-3 w-3" /> Checked in
                     </Badge>
                   )}
-                  {partiallyIn && (
+                  {!isRefunded && partiallyIn && (
                     <Badge variant="warning">
                       <CheckCircle2 className="h-3 w-3" /> {checkedTickets}/{b.number_of_tickets} in
                     </Badge>
@@ -976,16 +992,24 @@ function AttendeesTab({ eventId }: { eventId: string }) {
                   </p>
                 )}
               </div>
-              <div className="flex shrink-0 gap-2">
-                <Button variant="outline" size="sm" onClick={() => setResendTarget(b)} disabled={busyId === b.id}>
-                  {busyId === b.id ? <Loader className="animate-spin" /> : <Send />}
-                  Resend
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => refund(b)} disabled={busyId === b.id || anyCheckedIn} className="hover:bg-destructive/10 hover:text-destructive">
-                  <RefreshCw />
-                  Refund
-                </Button>
-              </div>
+              {!isRefunded && (
+                <div className="flex shrink-0 gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setResendTarget(b)} disabled={busyId === b.id}>
+                    {busyId === b.id ? <Loader className="animate-spin" /> : <Send />}
+                    Resend
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { setRefundTarget(b); setRefundType("full"); setRefundValue(""); setRefundReason("") }}
+                    disabled={busyId === b.id || anyCheckedIn}
+                    className="hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <RefreshCw />
+                    Refund
+                  </Button>
+                </div>
+              )}
             </li>
           )
         })}
@@ -1019,6 +1043,85 @@ function AttendeesTab({ eventId }: { eventId: string }) {
               }}
             >
               <Send /> Resend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Refund — full, a percentage, or a fixed LKR amount. This only
+          QUEUES the request (refund_status='Pending'); an admin still has to
+          actually process it via Dialog, and can adjust the amount there. */}
+      <AlertDialog open={refundTarget !== null} onOpenChange={(open) => { if (!open) setRefundTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Refund this booking?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {refundTarget && (
+                <>
+                  Refunding{" "}
+                  <span className="font-medium text-foreground">
+                    {refundTarget.attendee_info?.name || refundTarget.guest_name || "this attendee"}
+                  </span>
+                  &apos;s booking (paid {formatLkr(refundTarget.total_amount)}). Admin will process and notify them.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              {(["full", "percentage", "fixed"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => { setRefundType(t); setRefundValue("") }}
+                  className={cn(
+                    "rounded-md border px-3 py-1.5 text-xs font-semibold capitalize transition-colors",
+                    refundType === t ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  {t === "fixed" ? "Fixed amount" : t}
+                </button>
+              ))}
+            </div>
+            {refundType !== "full" && refundTarget && (
+              <div>
+                <Input
+                  type="number"
+                  min={0}
+                  max={refundType === "percentage" ? 100 : Number(refundTarget.total_amount)}
+                  placeholder={refundType === "percentage" ? "e.g. 50 (%)" : `e.g. ${Number(refundTarget.total_amount) / 2}`}
+                  value={refundValue}
+                  onChange={(e) => setRefundValue(e.target.value)}
+                />
+                {!!refundValue && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {refundType === "percentage"
+                      ? `≈ ${formatLkr((Number(refundValue) / 100) * Number(refundTarget.total_amount))}`
+                      : `${formatLkr(Number(refundValue))} of ${formatLkr(refundTarget.total_amount)}`}
+                  </p>
+                )}
+              </div>
+            )}
+            <Input
+              placeholder="Reason (optional)"
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setRefundTarget(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={refundType !== "full" && !(Number(refundValue) > 0)}
+              onClick={(e) => {
+                e.preventDefault()
+                if (!refundTarget) return
+                if (refundType !== "full" && !(Number(refundValue) > 0)) return
+                refund(refundTarget, refundType, refundValue, refundReason)
+                setRefundTarget(null)
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              <RefreshCw /> Refund
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
