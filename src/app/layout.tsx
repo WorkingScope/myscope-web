@@ -184,7 +184,7 @@ export default function RootLayout({
                   // Suspense boundary around any component that reads search
                   // params, or static prerender of /404 fails. Fallback is
                   // just an empty 16-tall band so layout doesn't jump.
-                  <Suspense fallback={<div className="h-16" aria-hidden />}>
+                  <Suspense fallback={<div className="h-24" aria-hidden />}>
                     <SiteHeader />
                   </Suspense>
                 }
