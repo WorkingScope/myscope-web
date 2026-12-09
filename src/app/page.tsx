@@ -8,12 +8,12 @@ import {
   Wallet,
 } from "lucide-react"
 import { type EventCardData } from "@/components/events/event-card"
-import { HeroCarousel, type HeroSlide } from "@/components/home/hero-carousel"
+import { HeroBanner } from "@/components/home/hero-banner"
+import { HowItWorks } from "@/components/home/how-it-works"
 import { UpcomingEventsSection } from "@/components/home/upcoming-events-section"
 import { PastEventsMarquee, type PastEventItem } from "@/components/home/past-events-marquee"
 import { PartnersMarquee, type PartnerItem } from "@/components/home/partners-marquee"
 import { RevealOnScroll } from "@/components/site/reveal-on-scroll"
-import { HeroSearchForm } from "@/components/home/hero-search-form"
 import { OrganizerCtaButtons } from "@/components/home/organizer-cta-buttons"
 
 // ISR — pre-render the homepage and refresh at most once per 60s. After the
@@ -51,38 +51,24 @@ async function fetchJson<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function getHomepageData() {
-  const [eventsRes, heroRes, pastRes, partnersRes] = await Promise.all([
+  const [eventsRes, pastRes, partnersRes] = await Promise.all([
     fetchJson<{ events: EventCardData[] }>("/api/events?upcoming=true&limit=8", { events: [] }),
-    fetchJson<{ slides: HeroSlide[] }>("/api/hero-slides", { slides: [] }),
     fetchJson<{ items: PastEventItem[] }>("/api/past-events", { items: [] }),
     fetchJson<{ items: PartnerItem[] }>("/api/partners", { items: [] }),
   ])
   return {
     events: eventsRes.events ?? [],
-    heroSlides: heroRes.slides ?? [],
     pastEvents: pastRes.items ?? [],
     partners: partnersRes.items ?? [],
   }
 }
 
 export default async function HomePage() {
-  const { events, heroSlides, pastEvents, partners } = await getHomepageData()
-  const showCarousel = heroSlides.length > 0
+  const { events, pastEvents, partners } = await getHomepageData()
 
   return (
     <div>
-      {/* Hero — carousel when admins have published slides, otherwise the default hero.
-          DefaultHero renders its own visible <h1>; the carousel has no heading of its
-          own (it's a pure image stage), so it needs an sr-only one here to keep exactly
-          one <h1> on the page regardless of which hero variant is active. */}
-      {showCarousel ? (
-        <>
-          <h1 className="sr-only">Discover and Book Events Across Sri Lanka</h1>
-          <HeroCarousel slides={heroSlides} />
-        </>
-      ) : (
-        <DefaultHero />
-      )}
+      <HeroBanner />
 
       {/* Featured events — category pills filter this section in place,
           client-side (see UpcomingEventsSection), instead of navigating
@@ -109,6 +95,10 @@ export default async function HomePage() {
           </RevealOnScroll>
         </section>
       )}
+
+      <RevealOnScroll>
+        <HowItWorks />
+      </RevealOnScroll>
 
       {/* Organizer CTA */}
       <section>
@@ -238,38 +228,3 @@ export default async function HomePage() {
   )
 }
 
-// Compact violet band hero. In light mode uses `oklch(0.37 0.17 302)` — the
-// same violet as the SiteFooter and AnnouncementBar — so the page is
-// bracketed top-to-bottom by one identity colour. In dark mode it goes
-// transparent so the page-wide LightBeamsBackground aurora shows through;
-// otherwise the hero would sit as a flat black rectangle while the rest of
-// the page glows with the violet beam sweep. No `isolate` (no halos to
-// contain anymore) so the fixed-position beams aren't clipped by a new
-// stacking context.
-function DefaultHero() {
-  return (
-    <section className="relative overflow-hidden bg-[oklch(0.37_0.17_302)] text-white dark:bg-transparent dark:text-foreground">
-      <div className="relative mx-auto flex max-w-3xl flex-col items-center justify-center px-4 py-14 text-center sm:px-6 sm:py-16 lg:py-20">
-        <h1 className="text-balance text-3xl font-bold leading-[1.1] tracking-[-0.02em] text-white sm:text-4xl lg:text-5xl">
-          Every show worth showing up for,{" "}
-          {/* Gradient accent phrase — lighter fuchsia → white so it reads
-              cleanly on the violet band (the original primary→fuchsia
-              gradient was tuned for white backgrounds). */}
-          <span className="bg-linear-to-r from-fuchsia-300 via-pink-200 to-white bg-clip-text text-transparent">
-            one tap away.
-          </span>
-        </h1>
-
-        <p className="mt-3 max-w-md text-pretty text-sm leading-relaxed text-white/80 sm:mt-4 sm:text-base">
-          Entertain in a perfect scope - concerts, theatre, sports, and more.
-        </p>
-
-        {/* Search — white pill against the violet band so it pops as the
-            single call-to-action. Button stays primary purple to match the
-            rest of the site's CTA language. Extracted into a client island
-            so the rest of the hero stays in the Server Component. */}
-        <HeroSearchForm />
-      </div>
-    </section>
-  )
-}

@@ -19,7 +19,7 @@ export function EventCardSkeleton({ className }: { className?: string }) {
       {/* Poster — same 3:4 portrait aspect as the real card across every
           breakpoint. Keeps the loading footprint identical so nothing jumps
           when real cards swap in. */}
-      <div className="relative aspect-3/4 overflow-hidden bg-muted">
+      <div className="relative aspect-square overflow-hidden bg-muted">
         <div className="absolute inset-0 animate-pulse bg-muted" />
         {/* Date stub silhouette — matches the real white tile so the eye
             doesn't see anything jump when the real card arrives. */}

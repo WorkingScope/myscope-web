@@ -42,7 +42,7 @@ export function SiteHeader() {
     <>
     {/* Transparent header, not sticky — scrolls away with the page instead
         of staying pinned, matching the reference's top-of-hero overlay. */}
-    <header className="w-full">
+    <header className="relative z-10 w-full">
       <div className="mx-auto max-w-7xl px-1 sm:px-2">
         <div className="flex h-24 items-center gap-1.5 sm:gap-2">
         {/* Brand */}
@@ -81,23 +81,27 @@ export function SiteHeader() {
                 <DropdownMenu.Content
                   align="end"
                   sideOffset={10}
-                  className="z-50 w-60 origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1"
+                  // Digital Ceylon's dark-section card treatment: flat
+                  // glass surface (border + low-opacity fill, no heavy
+                  // shadow) with items that shift border/bg colour on
+                  // hover instead of a solid highlight fill.
+                  className="z-50 w-60 origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-hidden rounded-2xl border border-border/60 bg-popover p-2 text-popover-foreground data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 dark:border-white/10 dark:bg-[#15111f]"
                 >
-                  <div className="flex items-center gap-3 px-2 py-2">
+                  <div className="flex items-center gap-3 px-2 py-3">
                     <Avatar user={user} className="h-9 w-9 text-sm" />
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">{user.name}</div>
                       <div className="truncate text-xs text-muted-foreground">{user.email}</div>
                     </div>
                   </div>
-                  <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                  <DropdownMenu.Separator className="my-1 h-px bg-border/60 dark:bg-white/10" />
                   <MenuItem href="/dashboard" icon={Calendar}>My Events</MenuItem>
                   <MenuItem href="/shop/orders" icon={ShoppingBag}>My Orders</MenuItem>
                   <MenuItem href="/dashboard/profile" icon={User}>Profile</MenuItem>
-                  <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                  <DropdownMenu.Separator className="my-1 h-px bg-border/60 dark:bg-white/10" />
                   <DropdownMenu.Item
                     onSelect={handleLogout}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm text-destructive outline-none transition-colors data-[highlighted]:bg-destructive/10"
+                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-transparent px-2.5 py-2 text-sm text-destructive outline-none transition-colors data-[highlighted]:border-destructive/30 data-[highlighted]:bg-destructive/5"
                   >
                     <LogOut className="h-4 w-4" />
                     Sign out
@@ -165,7 +169,7 @@ function MenuItem({
     <DropdownMenu.Item asChild>
       <Link
         href={href}
-        className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm text-foreground outline-none transition-colors data-[highlighted]:bg-muted"
+        className="flex cursor-pointer items-center gap-2 rounded-lg border border-transparent px-2.5 py-2 text-sm text-foreground outline-none transition-colors data-[highlighted]:border-primary/30 data-[highlighted]:bg-primary/5"
       >
         <Icon className="h-4 w-4 text-muted-foreground" />
         {children}

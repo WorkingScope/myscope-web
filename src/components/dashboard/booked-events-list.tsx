@@ -226,7 +226,7 @@ export function BookedEventsList() {
                     "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors " +
                     (active
                       ? "border-primary bg-primary/10 text-primary"
-                      : "border-border text-muted-foreground hover:bg-muted")
+                      : "border-border/60 text-muted-foreground hover:border-primary/30")
                   }
                 >
                   {f}
@@ -241,11 +241,11 @@ export function BookedEventsList() {
       {loading ? (
         <div className="space-y-3">
           {[1, 2].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl border border-border bg-card" />
+            <div key={i} className="h-28 animate-pulse rounded-2xl border border-border/60 bg-card" />
           ))}
         </div>
       ) : error ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 py-12 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 py-12 text-center">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <AlertCircle className="h-4 w-4" />
           </span>
@@ -253,13 +253,13 @@ export function BookedEventsList() {
           <button
             type="button"
             onClick={fetchBookings}
-            className="rounded-lg border border-border px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            className="rounded-lg border border-border/60 px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40"
           >
             Try again
           </button>
         </div>
       ) : visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 py-12 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Ticket className="h-4 w-4" />
           </span>
@@ -276,7 +276,7 @@ export function BookedEventsList() {
           {bookings.length === 0 && (
             <Link
               href="/events"
-              className="rounded-lg border border-border px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              className="rounded-lg border border-border/60 px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40"
             >
               Browse events
             </Link>
@@ -344,7 +344,7 @@ function BookingCard({ booking }: { booking: BookingRow }) {
   }
 
   return (
-    <li className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
+    <li className="overflow-hidden rounded-2xl border border-border/60 bg-card transition-colors hover:border-primary/30">
       <div className="relative flex">
         {/* Ticket-stub notches — a small ring "punch hole" at the top and
             bottom of the thumbnail/info divider. Uses an explicit border

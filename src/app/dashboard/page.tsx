@@ -151,7 +151,7 @@ function DashboardContent() {
                 placeholder="Search…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="h-8 w-40 rounded-lg border border-border bg-card pl-8 pr-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-52"
+                className="h-8 w-40 rounded-lg border border-border/60 bg-card pl-8 pr-3 text-xs placeholder:text-muted-foreground transition-colors focus:border-primary/40 focus:outline-none sm:w-52"
               />
             </div>
           )}
@@ -159,7 +159,7 @@ function DashboardContent() {
 
         {myLoading ? (
           <div className="space-y-3">
-            {[1, 2].map(i => <div key={i} className="h-24 animate-pulse rounded-xl border border-border bg-card dark:bg-card/60 dark:backdrop-blur-sm" />)}
+            {[1, 2].map(i => <div key={i} className="h-24 animate-pulse rounded-2xl border border-border/60 bg-card dark:bg-card/60" />)}
           </div>
         ) : myError ? (
           <ErrorState message={myError} onRetry={fetchMyEvents} />
@@ -173,7 +173,7 @@ function DashboardContent() {
               const dateObj = when ? new Date(when) : null
               const venue = event.venue_name || event.location
               return (
-                <li key={id} className="flex overflow-hidden rounded-xl border border-border bg-card dark:bg-card/60 dark:backdrop-blur-sm shadow-xs">
+                <li key={id} className="flex overflow-hidden rounded-2xl border border-border/60 bg-card transition-colors hover:border-primary/30 dark:bg-card/60">
                   {/* Thumbnail */}
                   <div className="relative hidden w-28 shrink-0 overflow-hidden bg-muted sm:block">
                     {event.banner_url ? (
@@ -238,7 +238,7 @@ function DashboardContent() {
 
 function EmptyState({ hasSearch }: { hasSearch: boolean }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
       <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
         <Ticket className="h-4 w-4" />
       </span>
@@ -252,7 +252,7 @@ function EmptyState({ hasSearch }: { hasSearch: boolean }) {
       </div>
       {!hasSearch && (
         <Link href="/events"
-          className="rounded-lg border border-border px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted">
+          className="rounded-lg border border-border/60 px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40">
           Browse events
         </Link>
       )}
@@ -262,7 +262,7 @@ function EmptyState({ hasSearch }: { hasSearch: boolean }) {
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 py-12 text-center">
       <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
         <AlertCircle className="h-4 w-4" />
       </span>
@@ -271,7 +271,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
         <p className="mt-1 text-xs text-muted-foreground">{message}</p>
       </div>
       <button type="button" onClick={onRetry}
-        className="rounded-lg border border-border px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted">
+        className="rounded-lg border border-border/60 px-4 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40">
         Try again
       </button>
     </div>

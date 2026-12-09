@@ -91,7 +91,7 @@ function ProfileContent() {
       </div>
 
       {/* Avatar + identity */}
-      <div className="flex items-center gap-4 rounded-2xl border border-border bg-card dark:bg-card/60 dark:backdrop-blur-sm p-5">
+      <div className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card dark:bg-card/60 p-5">
         <span className="inline-flex h-14 w-14 shrink-0 overflow-hidden rounded-full bg-primary/10 text-lg font-semibold text-primary">
           {user.profileImage ? (
             <Image
@@ -192,8 +192,8 @@ function ProfileContent() {
 
       {/* Organizer access */}
       {(user.role === "organizer" || user.role === "superadmin") && (
-        <section className="rounded-2xl border border-border bg-card dark:bg-card/60 dark:backdrop-blur-sm">
-          <div className="border-b border-border px-6 py-4">
+        <section className="rounded-2xl border border-border/60 bg-card dark:bg-card/60">
+          <div className="border-b border-border/60 px-6 py-4">
             <h2 className="font-semibold text-foreground">Organizer access</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
               You have organizer privileges on this account.
@@ -220,7 +220,7 @@ function ProfileContent() {
 
       {/* Become organizer CTA — shown only to regular users */}
       {user.role === "user" && (
-        <section className="rounded-2xl border border-dashed border-border bg-card/40 px-6 py-5">
+        <section className="rounded-2xl border border-dashed border-border/60 bg-card/40 px-6 py-5">
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium text-foreground">Want to host events?</p>
