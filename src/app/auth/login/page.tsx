@@ -1,13 +1,11 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { AlertCircle, Loader } from "lucide-react"
 import { useGoogleLogin } from "@react-oauth/google"
 import { useAuth } from "@/context/AuthContext"
-import { useTheme } from "@/components/theme/theme-provider"
 
 function GoogleIcon() {
   return (
@@ -35,16 +33,9 @@ function LoginPageInner() {
   const searchParams = useSearchParams()
   const redirect = searchParams?.get("redirect") || "/"
   const { googleLoginWithAccessToken } = useAuth()
-  const { resolvedTheme } = useTheme()
 
   const [error, setError] = React.useState("")
   const [loading, setLoading] = React.useState(false)
-  const [mounted, setMounted] = React.useState(false)
-  React.useEffect(() => setMounted(true), [])
-  const logoSrc =
-    mounted && resolvedTheme === "dark"
-      ? "/Images/navbar_logo_dark.png"
-      : "/Images/navbar_logo_light.png"
 
   const signIn = useGoogleLogin({
     onSuccess: async ({ access_token }) => {
@@ -64,25 +55,13 @@ function LoginPageInner() {
   })
 
   return (
-    <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center px-4 py-8">
+    <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center px-4 py-8 pb-32">
       <div className="w-full max-w-sm">
-
-        {/* Brand */}
-        <div className="mb-8 flex flex-col items-center gap-2">
-          <Image
-            src={logoSrc}
-            alt="MyScope"
-            width={275}
-            height={80}
-            className="h-28 w-auto"
-            style={{ width: "auto" }}
-            priority
-          />
-          <p className="text-sm text-muted-foreground">Sign in or create your account</p>
-        </div>
 
         {/* Card */}
         <div className="rounded-2xl border border-border bg-card dark:bg-card/60 dark:backdrop-blur-sm p-8 shadow-sm dark:ring-1 dark:ring-white/10">
+
+          <p className="mb-6 text-center text-sm text-muted-foreground">Sign in or create your account</p>
 
           {error && (
             <div className="mb-6 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
