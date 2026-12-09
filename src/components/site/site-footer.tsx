@@ -1,14 +1,15 @@
+import type { ReactNode } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { Facebook, Instagram, Linkedin, Mail, MapPin, Phone, Youtube } from "lucide-react"
 import { FooterLogo } from "@/components/site/footer-logo"
+import { OrganizerFooterLink } from "@/components/site/organizer-footer-link"
 
 const COL_PRODUCT = [
   { label: "Concerts", href: "/events?category=Concerts" },
   { label: "Theatre", href: "/events?category=Theatre" },
   { label: "Sports", href: "/events?category=Sports" },
   { label: "Events", href: "/events?category=Events" },
-  { label: "Become an organizer", href: "/become-organizer" },
 ]
 
 const COL_SUPPORT = [
@@ -88,7 +89,7 @@ export function SiteFooter() {
               so the Support column's 8 links don't push the footer way
               down on phones. */}
           <div className="col-span-1 md:col-span-2">
-            <FooterCol title="Explore" items={COL_PRODUCT} />
+            <FooterCol title="Explore" items={COL_PRODUCT} extra={<OrganizerFooterLink />} />
           </div>
           <div className="col-span-1 md:col-span-2">
             <FooterCol title="Support" items={COL_SUPPORT} />
@@ -157,9 +158,11 @@ function FooterColHeading({ children }: { children: React.ReactNode }) {
 function FooterCol({
   title,
   items,
+  extra,
 }: {
   title: string
   items: { label: string; href: string }[]
+  extra?: ReactNode
 }) {
   return (
     <div>
@@ -175,6 +178,7 @@ function FooterCol({
             </Link>
           </li>
         ))}
+        {extra && <li>{extra}</li>}
       </ul>
     </div>
   )

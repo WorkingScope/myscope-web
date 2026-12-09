@@ -131,7 +131,7 @@ export function UpcomingEventsSection({ initialEvents }: Props) {
                 "shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
                 active
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card/30 text-muted-foreground backdrop-blur-md hover:bg-muted hover:text-foreground",
+                  : "border-border/60 bg-transparent text-muted-foreground hover:border-primary/40 hover:text-foreground",
               )}
             >
               {pill.label}
@@ -145,7 +145,7 @@ export function UpcomingEventsSection({ initialEvents }: Props) {
             "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
             mode === "shop"
               ? "border-primary bg-primary text-primary-foreground"
-              : "border-border bg-card/30 text-muted-foreground backdrop-blur-md hover:bg-muted hover:text-foreground",
+              : "border-border/60 bg-transparent text-muted-foreground hover:border-primary/40 hover:text-foreground",
           )}
         >
           <ShoppingBag className="h-3.5 w-3.5" />

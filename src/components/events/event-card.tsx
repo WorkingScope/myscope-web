@@ -84,13 +84,11 @@ export function EventCard({ event, className }: EventCardProps) {
         className,
       )}
     >
-      {/* Poster image — portrait 3:4 across every breakpoint so the typical
-          portrait-poster source fills the card area without letterboxing or
-          aggressive cropping. Same aspect on mobile and web keeps the grid
-          look consistent. */}
+      {/* Poster image — square across every breakpoint, matching the
+          square-ratio banners organizers upload for events. */}
       <Link
         href={`/events/${event.id}`}
-        className="relative block aspect-3/4 overflow-hidden bg-muted"
+        className="relative block aspect-square overflow-hidden bg-muted"
         aria-label={event.title}
       >
         {event.banner_url ? (
@@ -159,13 +157,8 @@ export function EventCard({ event, className }: EventCardProps) {
 
       {/* Info block — tighter on phones since the card is now half-width */}
       <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:gap-2 sm:p-3">
-        {/* Meta row: category + low-stock cue */}
+        {/* Meta row: low-stock cue */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {event.category && (
-            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary sm:px-2.5 sm:text-[10px]">
-              {event.category}
-            </span>
-          )}
           {lowStock && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-semibold text-amber-700 dark:text-amber-400 sm:px-2.5 sm:text-[10px]">
               <Ticket className="h-2.5 w-2.5" />
