@@ -105,14 +105,14 @@ export function UpcomingEventsSection({ initialEvents }: Props) {
 
   return (
     <>
-      <div className="mb-6">
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+      <div className="mb-6 text-center sm:text-left">
+        <h2 className="text-3xl font-semibold tracking-tight text-foreground sm:text-2xl">
           {mode === "shop" ? "Shop" : "Upcoming events"}
         </h2>
         <p className="text-sm text-muted-foreground">
           {mode === "shop"
             ? "Merch and event extras from organizers across Sri Lanka."
-            : "Handpicked happenings across Sri Lanka this month."}
+            : "Handpicked happenings across Sri Lanka."}
         </p>
       </div>
 

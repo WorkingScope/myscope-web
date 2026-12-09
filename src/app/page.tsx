@@ -1,6 +1,5 @@
 import { Suspense } from "react"
 import type { Metadata } from "next"
-import Link from "next/link"
 import Image from "next/image"
 import {
   BarChart3,
@@ -8,7 +7,6 @@ import {
   TicketCheck,
   Wallet,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { type EventCardData } from "@/components/events/event-card"
 import { HeroCarousel, type HeroSlide } from "@/components/home/hero-carousel"
 import { UpcomingEventsSection } from "@/components/home/upcoming-events-section"
@@ -16,6 +14,7 @@ import { PastEventsMarquee, type PastEventItem } from "@/components/home/past-ev
 import { PartnersMarquee, type PartnerItem } from "@/components/home/partners-marquee"
 import { RevealOnScroll } from "@/components/site/reveal-on-scroll"
 import { HeroSearchForm } from "@/components/home/hero-search-form"
+import { OrganizerCtaButtons } from "@/components/home/organizer-cta-buttons"
 
 // ISR — pre-render the homepage and refresh at most once per 60s. After the
 // window, the next visitor serves the cached HTML while Vercel triggers a
@@ -129,25 +128,7 @@ export default async function HomePage() {
                   Publish your event, take secure payments, scan tickets at the door,
                   and request payouts anytime - all from one dashboard built for Sri Lankan organizers.
                 </p>
-                <div className="mt-4 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:gap-3">
-                  <Button
-                    asChild
-                    size="lg"
-                    className="w-full bg-white text-[oklch(0.37_0.17_302)] hover:bg-white/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/80 sm:w-auto"
-                  >
-                    <Link href="/become-organizer">
-                      Start hosting
-                    </Link>
-                  </Button>
-                  <Button
-                    asChild
-                    size="lg"
-                    variant="ghost"
-                    className="w-full text-white hover:bg-white/10 hover:text-white dark:text-foreground dark:hover:bg-muted dark:hover:text-foreground sm:w-auto"
-                  >
-                    <a href="https://organizer.myscope.lk" target="_blank" rel="noopener noreferrer">Organizer dashboard</a>
-                  </Button>
-                </div>
+                <OrganizerCtaButtons />
               </div>
 
               <ul className="grid grid-cols-2 gap-2 sm:gap-3">

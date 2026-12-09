@@ -70,11 +70,8 @@ export function SiteChrome({
 
   return (
     <>
-      {/* Ticker + nav are stitched into one sticky unit: square corners flush
-          to the very top of the viewport, rounded corners only at the
-          bottom (see SiteHeader) — reads as a single panel, not two
-          separately-floating pieces. */}
-      <div className="sticky top-0 z-40">
+      {/* Ticker + nav scroll away with the page — not pinned to the top. */}
+      <div>
         {ticker}
         {header}
       </div>

@@ -18,7 +18,6 @@ import {
 import { useAuth } from "@/context/AuthContext"
 import { useTheme } from "@/components/theme/theme-provider"
 import { Button } from "@/components/ui/button"
-import { ThemeToggle } from "@/components/ui/theme-toggle"
 import { NavSearch } from "@/components/site/nav-search"
 import { cn } from "@/lib/utils"
 
@@ -66,19 +65,11 @@ export function SiteHeader() {
 
   return (
     <>
-    {/* Stitched navbar: full-bleed background flush against the announcement
-        bar directly above it (stickiness is applied to both together by the
-        SiteChrome wrapper) — square top corners so the seam is invisible,
-        rounded-b-2xl on the bottom only so it still reads as a distinct,
-        lifted panel over the page content beneath it.
-        Light mode: unchanged neutral bg-card, same as before. Dark mode:
-        solid --primary violet (same as the Button component) — bg-card in
-        dark mode was the same near-black as the page's ambient background,
-        so the bar was invisible there; violet fixes that. Content below
-        picks up matching dark:-only primary-foreground contrast tones. */}
-    <header className="w-full border-b border-border bg-card/80 dark:border-primary-foreground/10 dark:bg-[#401268] rounded-b-2xl shadow-lg backdrop-blur supports-backdrop-filter:bg-card/65 dark:supports-backdrop-filter:bg-[#401268]">
-      <div className="mx-auto max-w-7xl px-3 sm:px-4">
-        <div className="flex h-16 items-center gap-1.5 sm:gap-2">
+    {/* Transparent header, not sticky — scrolls away with the page instead
+        of staying pinned, matching the reference's top-of-hero overlay. */}
+    <header className="w-full">
+      <div className="mx-auto max-w-7xl px-1 sm:px-2">
+        <div className="flex h-24 items-center gap-1.5 sm:gap-2">
         {/* Brand */}
         <Link href="/" className="flex shrink-0 items-center" aria-label="MyScope home">
           <Image
@@ -86,25 +77,14 @@ export function SiteHeader() {
             alt="MyScope"
             width={275}
             height={80}
-            className="h-14 w-auto"
+            className="h-28 w-auto"
             style={{ width: "auto" }}
             priority
           />
         </Link>
 
-        {/* Search (desktop) — centered in the bar now that the category nav
-            links are gone. Search input + independent date/price pickers
-            sit side by side (see NavSearch) so widening beyond the old
-            max-w-md gives the extra controls room to breathe. onPrimary
-            adds dark-mode-only contrast tones for the violet header. */}
-        <div className="mx-auto hidden max-w-xl flex-1 md:block">
-          <NavSearch onPrimary />
-        </div>
-
         {/* Right cluster */}
-        <div className="ml-auto flex items-center gap-0.5 sm:gap-1 md:ml-0">
-          <ThemeToggle className="dark:hover:bg-primary-foreground/10 dark:hover:text-primary-foreground dark:focus-visible:ring-primary-foreground/50" />
-
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
           {user ? (
             // Account dropdown is desktop-only — on mobile the drawer menu
             // handles dashboard / profile / sign out. Radix owns the a11y:
