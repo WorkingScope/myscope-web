@@ -1,3 +1,4 @@
+import Image from "next/image"
 import Link from "next/link"
 import { Facebook, Instagram, Linkedin, Mail, MapPin, Phone, Youtube } from "lucide-react"
 import { FooterLogo } from "@/components/site/footer-logo"
@@ -130,9 +131,19 @@ export function SiteFooter() {
           </div>
         </div>
 
-        {/* Bottom strip — single-line copyright. */}
-        <div className="mt-8 border-t border-border pt-4 text-xs text-muted-foreground sm:mt-14 sm:pt-6">
-          &copy; Copyright {year}  &nbsp; MyScope (PVT) LTD &nbsp;|&nbsp; All Rights Reserved
+        {/* Bottom strip — copyright, accepted payment methods, credit. */}
+        <div className="mt-8 flex flex-col items-center gap-4 border-t border-border pt-4 text-xs text-muted-foreground sm:mt-14 sm:flex-row sm:justify-between sm:pt-6">
+          <span>
+            &copy; Copyright {year}  &nbsp; MyScope (PVT) LTD &nbsp;|&nbsp; All Rights Reserved
+          </span>
+          <Image
+            src="/Images/payment.jpeg"
+            alt="Accepted payment methods"
+            width={810}
+            height={194}
+            className="h-10 w-auto"
+          />
+          <span>Developed by Digital Ceylon</span>
         </div>
       </div>
     </footer>
