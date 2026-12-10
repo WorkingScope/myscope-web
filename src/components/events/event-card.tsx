@@ -79,8 +79,11 @@ export function EventCard({ event, className }: EventCardProps) {
   return (
     <article
       className={cn(
-        "group relative flex flex-col overflow-hidden bg-card dark:bg-card/60 dark:backdrop-blur-sm text-card-foreground shadow-sm ring-1 ring-border/60 transition-all duration-200",
-        "hover:shadow-md hover:ring-primary/25",
+        // Brighten via border + background-colour shift (not `filter`) so
+        // the effect is scoped to the card's own surface — a `filter` on
+        // this wrapper would also wash out the banner photo and the solid
+        // CTA button beneath it, which stay untouched here.
+        "group relative flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-card-foreground transition-colors duration-200 hover:border-primary/40 hover:bg-muted/60 dark:bg-[#0b0a10] dark:hover:bg-[#1a1626]",
         className,
       )}
     >
@@ -94,13 +97,11 @@ export function EventCard({ event, className }: EventCardProps) {
         {event.banner_url ? (
           // `object-cover` fills the portrait card area cleanly with a
           // portrait-poster source (which is the typical event banner shape).
-          // The container has `overflow-hidden`, so the gentle hover scale
-          // never paints outside the card edges.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={event.banner_url}
             alt={event.title}
-            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            className="h-full w-full object-cover"
             onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
           />
         ) : (
@@ -169,7 +170,7 @@ export function EventCard({ event, className }: EventCardProps) {
 
         {/* Title */}
         <Link href={`/events/${event.id}`} className="-mt-1">
-          <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-base">
+          <h3 className="line-clamp-2 text-base font-bold leading-snug tracking-tight text-foreground sm:text-lg">
             {event.title}
           </h3>
         </Link>
@@ -206,7 +207,7 @@ export function EventCard({ event, className }: EventCardProps) {
               {/* "View details" matches the default Get-tickets CTA so the
                   card stays visually consistent; the signal lives in the
                   badge + status text above. */}
-              <Button asChild size="sm" className="w-full rounded-none text-xs sm:text-sm">
+              <Button asChild size="sm" className="w-full rounded-md text-xs sm:text-sm">
                 <Link href={`/events/${event.id}`}>View details</Link>
               </Button>
             </>
@@ -256,7 +257,7 @@ export function EventCard({ event, className }: EventCardProps) {
                 asChild
                 size="sm"
                 variant={isSoldOut ? "outline" : "default"}
-                className="w-full rounded-none text-xs sm:text-sm"
+                className="w-full rounded-md text-xs sm:text-sm"
                 disabled={isSoldOut}
               >
                 <Link href={`/events/${event.id}`}>
