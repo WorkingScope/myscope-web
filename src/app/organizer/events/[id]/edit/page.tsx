@@ -408,94 +408,12 @@ export default function EditEventPage() {
       <div className="min-w-0 flex-1 p-4 sm:p-6">
       <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Edit event</h1>
-          <div className="mt-2">
-            <Badge variant={status.variant}>{status.label}</Badge>
-          </div>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Edit event</h1>
+        <div className="mt-2">
+          <Badge variant={status.variant}>{status.label}</Badge>
         </div>
-
-        {/* Live-event controls — pause/resume sales and postpone/undo
-            postpone, only relevant once the event is actually live. */}
-        {event.approval_status === "approved" && (
-          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
-            {salesPaused ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleSales(true)}
-                disabled={headerBusy !== null}
-                className="hover:bg-card hover:shadow-sm"
-              >
-                {headerBusy === "resume" ? <Loader className="animate-spin" /> : <PlayCircle />}
-                Resume sales
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleSales(false)}
-                disabled={headerBusy !== null}
-                className="hover:bg-card hover:shadow-sm"
-              >
-                {headerBusy === "pause" ? <Loader className="animate-spin" /> : <PauseCircle />}
-                Pause sales
-              </Button>
-            )}
-            {event.postponed ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={unpostponeEvent}
-                disabled={headerBusy !== null}
-                className="hover:bg-card hover:shadow-sm"
-              >
-                {headerBusy === "unpostpone" ? <Loader className="animate-spin" /> : <RotateCcw />}
-                Undo postpone
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPostponeOpen(true)}
-                disabled={headerBusy !== null}
-                className="hover:bg-card hover:shadow-sm"
-              >
-                <CalendarClock />
-                Postpone
-              </Button>
-            )}
-          </div>
-        )}
       </div>
-
-      {headerMsg && (
-        headerMsg.tone === "ok" ? (
-          <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{headerMsg.text}</p>
-        ) : (
-          <div className={cn(
-            "rounded-md border px-3 py-2 text-sm",
-            headerMsg.tone === "info"
-              ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-              : "border-destructive/30 bg-destructive/10 text-destructive",
-          )}>
-            {headerMsg.text}
-          </div>
-        )
-      )}
-
-      {postponeOpen && (
-        <PostponeModal
-          eventId={id!}
-          onClose={() => setPostponeOpen(false)}
-          onDone={(msg, queued) => {
-            setPostponeOpen(false)
-            setHeaderMsg({ text: msg, tone: queued ? "info" : "ok" })
-            if (!queued) refreshEventAndTickets()
-          }}
-        />
-      )}
 
       {/* Rejection reason */}
       {event.approval_status === "rejected" && event.rejection_reason && (
@@ -792,6 +710,119 @@ export default function EditEventPage() {
           </label>
         </div>
       </fieldset>
+
+      {/* Event status — pause/resume sales and postpone/undo postpone, only
+          relevant once the event is actually live. Its own section (not
+          inside the fieldset above) since these are independent live
+          actions, not part of the editable form fields. */}
+      {event.approval_status === "approved" && (
+        <div className="rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
+          <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-foreground">
+            <CalendarClock className="h-5 w-5 text-primary" />
+            Event status
+          </h2>
+
+          {headerMsg && (
+            <div className="mb-4">
+              {headerMsg.tone === "ok" ? (
+                <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{headerMsg.text}</p>
+              ) : (
+                <div className={cn(
+                  "rounded-md border px-3 py-2 text-sm",
+                  headerMsg.tone === "info"
+                    ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                    : "border-destructive/30 bg-destructive/10 text-destructive",
+                )}>
+                  {headerMsg.text}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-1 items-start gap-3 rounded-xl border border-border p-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                {salesPaused ? <PlayCircle className="h-4 w-4" /> : <PauseCircle className="h-4 w-4" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">
+                  {salesPaused ? "Sales paused" : "Ticket sales"}
+                </span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+                  {salesPaused
+                    ? "Buyers can't book tickets right now."
+                    : "Temporarily stop new bookings without cancelling the event."}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => toggleSales(salesPaused)}
+                  disabled={headerBusy !== null}
+                >
+                  {headerBusy === (salesPaused ? "resume" : "pause")
+                    ? <Loader className="animate-spin" />
+                    : salesPaused ? <PlayCircle /> : <PauseCircle />}
+                  {salesPaused ? "Resume sales" : "Pause sales"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-1 items-start gap-3 rounded-xl border border-border p-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <CalendarClock className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">
+                  {event.postponed ? "Postponed" : "Postpone event"}
+                </span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+                  {event.postponed
+                    ? (event.postponed_to
+                      ? `New date: ${new Date(event.postponed_to).toLocaleDateString()}`
+                      : "New date to be announced.")
+                    : "Reschedule and notify confirmed attendees. Existing tickets stay valid."}
+                </span>
+                {event.postponed ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={unpostponeEvent}
+                    disabled={headerBusy !== null}
+                  >
+                    {headerBusy === "unpostpone" ? <Loader className="animate-spin" /> : <RotateCcw />}
+                    Undo postpone
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => setPostponeOpen(true)}
+                    disabled={headerBusy !== null}
+                  >
+                    <CalendarClock />
+                    Postpone
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {postponeOpen && (
+        <PostponeModal
+          eventId={id!}
+          onClose={() => setPostponeOpen(false)}
+          onDone={(msg, queued) => {
+            setPostponeOpen(false)
+            setHeaderMsg({ text: msg, tone: queued ? "info" : "ok" })
+            if (!queued) refreshEventAndTickets()
+          }}
+        />
+      )}
 
       {/* Ticket types editor */}
       <TicketTypesEditor
