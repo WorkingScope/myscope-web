@@ -6,7 +6,6 @@ import { useParams, useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import {
   AlertCircle,
-  ArrowLeft,
   Calendar,
   Check,
   Edit3,
@@ -25,6 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { BannerGalleryField } from "@/components/organizer/banner-gallery-field"
+import { EventManageSidebar } from "@/components/organizer/event-manage-sidebar"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
@@ -320,15 +320,13 @@ export default function EditEventPage() {
   const status = STATUS_META[event.approval_status]
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* Back */}
-      <Link
-        href="/organizer/events"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to events
-      </Link>
+    <div className="flex">
+      {/* Same shared sidebar as the event-manage dashboard, so Edit event
+          reads as part of that dashboard instead of a disconnected page. */}
+      <EventManageSidebar mode="edit" eventId={id!} />
 
+      <div className="min-w-0 flex-1 p-4 sm:p-6">
+      <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -426,7 +424,7 @@ export default function EditEventPage() {
           every field on canEdit/busy, same as before. */}
       <fieldset disabled={!canEdit || busy !== null} className="space-y-5">
         {/* Basic info */}
-        <div className="rounded-2xl bg-card p-6 shadow-sm dark:ring-1 dark:ring-white/10 sm:p-8">
+        <div className="rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
           <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-foreground">
             <Edit3 className="h-5 w-5 text-primary" />
             Basic info
@@ -482,7 +480,7 @@ export default function EditEventPage() {
         </div>
 
         {/* Date & venue */}
-        <div className="rounded-2xl bg-card p-6 shadow-sm dark:ring-1 dark:ring-white/10 sm:p-8">
+        <div className="rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
           <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-foreground">
             <Calendar className="h-5 w-5 text-primary" />
             Date &amp; venue
@@ -538,7 +536,7 @@ export default function EditEventPage() {
         </div>
 
         {/* Media */}
-        <div className="rounded-2xl bg-card p-6 shadow-sm dark:ring-1 dark:ring-white/10 sm:p-8">
+        <div className="rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
           <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-foreground">
             <ImageIcon className="h-5 w-5 text-primary" />
             Media
@@ -584,7 +582,7 @@ export default function EditEventPage() {
         </div>
 
         {/* Notifications */}
-        <div className="rounded-2xl bg-card p-6 shadow-sm dark:ring-1 dark:ring-white/10 sm:p-8">
+        <div className="rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
           <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-foreground">
             <MessageSquare className="h-5 w-5 text-primary" />
             Notifications
@@ -666,6 +664,8 @@ export default function EditEventPage() {
             A previous edit is still awaiting admin review. Wait for the decision before submitting another.
           </p>
         )}
+      </div>
+      </div>
       </div>
     </div>
   )
@@ -1009,7 +1009,7 @@ function TicketTypesEditor({
   }
 
   return (
-    <div className="rounded-2xl bg-card p-6 shadow-sm dark:ring-1 dark:ring-white/10 sm:p-8">
+    <div className="rounded-2xl border border-border/60 bg-card p-6 sm:p-8">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
           <Tag className="h-5 w-5 text-primary" />
