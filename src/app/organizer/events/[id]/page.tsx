@@ -11,23 +11,18 @@ import {
   BarChart2,
   Bell,
   Calendar,
-  CalendarClock,
   CheckCircle,
   CheckCircle2,
   ClipboardList,
-  Edit3,
   Loader,
   Copy,
   Mail,
   MapPin,
   Minus,
-  PauseCircle,
-  PlayCircle,
   Percent,
   Plus,
   QrCode,
   RefreshCw,
-  RotateCcw,
   Send,
   Tag,
   Ticket,
@@ -245,15 +240,6 @@ function OrganizerEventControlPageInner() {
     const fromQuery = searchParams?.get("tab")
     return (TABS.some((t) => t.value === fromQuery) ? fromQuery : "overview") as Tab
   })
-  // Header-action busy flags (one at a time is fine).
-  const [headerBusy, setHeaderBusy] = React.useState<null | "pause" | "resume" | "unpostpone">(null)
-  // tone="info" used for "submitted for admin review" responses on
-  // postpone / pause-sales / resume-sales — the action didn't happen yet,
-  // it's queued. Renders amber so the organizer doesn't think it landed.
-  const [headerMsg, setHeaderMsg] = React.useState<{ text: string; tone: "ok" | "err" | "info" } | null>(null)
-  const [postponeOpen, setPostponeOpen] = React.useState(false)
-
-
   const fetchEvent = React.useCallback(async () => {
     if (!eventId) return
     try {
@@ -275,73 +261,6 @@ function OrganizerEventControlPageInner() {
       setLoading(false)
     }
   }, [eventId])
-
-  const refreshTickets = React.useCallback(async () => {
-    if (!eventId) return
-    try {
-      const res = await fetch(`${API_URL}/api/organizer/events/${eventId}/ticket-types`, { credentials: "include" })
-      const body = await res.json()
-      if (body?.success) setTickets((body.data?.ticket_types ?? []) as TicketType[])
-    } catch { /* tickets stay stale, header just shows wrong state for a tick */ }
-  }, [eventId])
-
-  // Sales are "paused" only when EVERY ticket type is inactive. If even one
-  // tier is selling, we're live. Empty list = not paused (defensive default).
-  const salesPaused = !!tickets && tickets.length > 0 && tickets.every(t => t.is_active === false)
-
-  const toggleSales = async (resume: boolean) => {
-    if (!eventId) return
-    setHeaderBusy(resume ? "resume" : "pause")
-    setHeaderMsg(null)
-    try {
-      const path = resume ? "resume-sales" : "pause-sales"
-      const res = await fetch(`${API_URL}/api/organizer/events/${eventId}/${path}`, {
-        method: "POST",
-        credentials: "include",
-      })
-      const body = await res.json()
-      // For organizers, the backend returns 202 + queued:true and the live
-      // sales state DOES NOT change yet (admin must approve). Reflect that
-      // with an amber "info" tone and skip refreshTickets (nothing changed).
-      const queued = body?.queued === true
-      setHeaderMsg({
-        text: body?.message || (body?.success ? "Updated." : "Failed."),
-        tone: !body?.success ? "err" : queued ? "info" : "ok",
-      })
-      if (body?.success && !queued) await refreshTickets()
-    } catch {
-      setHeaderMsg({ text: "Network error.", tone: "err" })
-    } finally {
-      setHeaderBusy(null)
-    }
-  }
-
-
-  const unpostponeEvent = async () => {
-    if (!eventId) return
-    if (!confirm("Undo postpone? The event returns to its scheduled date and ticket sales reopen.")) return
-    setHeaderBusy("unpostpone")
-    setHeaderMsg(null)
-    try {
-      const res = await fetch(`${API_URL}/api/organizer/events/${eventId}/unpostpone`, {
-        method: "POST",
-        credentials: "include",
-      })
-      const body = await res.json()
-      setHeaderMsg({
-        text: body?.message || (body?.success ? "Reopened." : "Failed."),
-        tone: body?.success ? "ok" : "err",
-      })
-      if (body?.success) {
-        await fetchEvent()
-        await refreshTickets()
-      }
-    } catch {
-      setHeaderMsg({ text: "Network error.", tone: "err" })
-    } finally {
-      setHeaderBusy(null)
-    }
-  }
 
   React.useEffect(() => {
     if (user && ["organizer", "superadmin"].includes(user.role || "")) {
@@ -393,8 +312,6 @@ function OrganizerEventControlPageInner() {
   }
 
   const when = event.start_time || event.date
-  // Edit gate matches the backend's widened PATCH gate.
-  const canEdit = ["draft", "pending", "approved", "rejected"].includes(event.approval_status)
 
   return (
     <div className="flex">
@@ -406,11 +323,10 @@ function OrganizerEventControlPageInner() {
 
       <div className="min-w-0 flex-1 space-y-5 p-4 sm:p-6">
       {/* Header */}
-      <div className="rounded-2xl bg-card p-4 shadow-sm dark:ring-1 dark:ring-white/10 sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 gap-3.5">
+      <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-6">
+        <div className="flex items-center gap-4 sm:gap-5">
           {/* Banner thumbnail */}
-          <div className="relative hidden h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted sm:block">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-muted ring-1 ring-border/60 sm:h-20 sm:w-20">
             {event.banner_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={event.banner_url} alt="" className="h-full w-full object-cover" />
@@ -434,7 +350,7 @@ function OrganizerEventControlPageInner() {
                 <Badge variant="outline">{event.seating_mode}</Badge>
               )}
             </div>
-            <h1 className="mt-1.5 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            <h1 className="mt-1.5 truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {event.title}
             </h1>
             <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -451,102 +367,7 @@ function OrganizerEventControlPageInner() {
             </div>
           </div>
         </div>
-
-        {/* Actions — primary Edit action is visually distinct from the
-            secondary live-event controls, which are grouped in their own
-            cluster so the two kinds of action don't blur together. */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {event.approval_status === "approved" && (
-            <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
-              {salesPaused ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleSales(true)}
-                  disabled={headerBusy !== null}
-                  className="hover:bg-card hover:shadow-sm"
-                >
-                  {headerBusy === "resume" ? <Loader className="animate-spin" /> : <PlayCircle />}
-                  Resume sales
-                </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleSales(false)}
-                  disabled={headerBusy !== null}
-                  className="hover:bg-card hover:shadow-sm"
-                >
-                  {headerBusy === "pause" ? <Loader className="animate-spin" /> : <PauseCircle />}
-                  Pause sales
-                </Button>
-              )}
-              {event.postponed ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={unpostponeEvent}
-                  disabled={headerBusy !== null}
-                  className="hover:bg-card hover:shadow-sm"
-                >
-                  {headerBusy === "unpostpone" ? <Loader className="animate-spin" /> : <RotateCcw />}
-                  Undo postpone
-                </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setPostponeOpen(true)}
-                  disabled={headerBusy !== null}
-                  className="hover:bg-card hover:shadow-sm"
-                >
-                  <CalendarClock />
-                  Postpone
-                </Button>
-              )}
-            </div>
-          )}
-          {canEdit && (
-            <Button asChild size="sm">
-              <Link href={`/organizer/events/${eventId}/edit`}>
-                <Edit3 /> Edit event
-              </Link>
-            </Button>
-          )}
-        </div>
       </div>
-
-      {headerMsg && (
-        <div className="mt-3">
-        {headerMsg.tone === "ok" ? (
-          <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{headerMsg.text}</p>
-        ) : (
-          <div className={cn(
-            "rounded-md border px-3 py-2 text-sm",
-            headerMsg.tone === "info"
-              ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-              : "border-destructive/30 bg-destructive/10 text-destructive",
-          )}>
-            {headerMsg.text}
-          </div>
-        )}
-        </div>
-      )}
-      </div>
-
-      {postponeOpen && (
-        <PostponeModal
-          eventId={eventId}
-          onClose={() => setPostponeOpen(false)}
-          onDone={(msg, queued) => {
-            setPostponeOpen(false)
-            // Queued = admin still has to approve, live event hasn't changed.
-            // Use info (amber) tone and skip the event refetch.
-            setHeaderMsg({ text: msg, tone: queued ? "info" : "ok" })
-            if (!queued) fetchEvent()
-          }}
-        />
-      )}
 
       {/* Tab bar — mobile/tablet fallback only (the sidebar above handles
           lg+). Single-row scroll instead of wrap, so nine tabs never
@@ -748,8 +569,15 @@ function OverviewTab({ eventId }: { eventId: string }) {
         </section>
       )}
 
-      {/* Invitations — small standalone tile so it doesn't crowd the headline
-          row when the organizer hasn't used the Invite tab yet. */}
+      {/* Communications — email + SMS counts per type (booking confirmation,
+          postponement, etc.). Same component the standalone analytics page used. */}
+      <EventCommunicationsCard
+        endpoint={`/api/organizer/events/${eventId}/communications`}
+      />
+
+      {/* Invitations — small standalone tile, placed last so it doesn't
+          crowd the headline row when the organizer hasn't used the Invite
+          tab yet. */}
       <div className="rounded-xl bg-card shadow-sm dark:ring-1 dark:ring-white/10 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -764,12 +592,6 @@ function OverviewTab({ eventId }: { eventId: string }) {
           <Send className="h-5 w-5 text-muted-foreground" />
         </div>
       </div>
-
-      {/* Communications — email + SMS counts per type (booking confirmation,
-          postponement, etc.). Same component the standalone analytics page used. */}
-      <EventCommunicationsCard
-        endpoint={`/api/organizer/events/${eventId}/communications`}
-      />
     </div>
   )
 }
@@ -2701,180 +2523,4 @@ function ErrorBanner({ message }: { message: string }) {
   )
 }
 
-// Postpone modal. Two modes: keep selling (still buyable, shown as postponed)
-// or stop sales (not buyable). A new date is optional — omit it to postpone with
-// the date "to be announced". Existing tickets stay valid either way.
-function PostponeModal({
-  eventId,
-  onClose,
-  onDone,
-}: {
-  eventId: string
-  onClose: () => void
-  // queued=true when the backend returned 202 (organizer hit; admin must
-  // approve before the postpone actually applies).
-  onDone: (message: string, queued: boolean) => void
-}) {
-  const [start, setStart] = React.useState("")
-  const [reason, setReason] = React.useState("")
-  const [notify, setNotify] = React.useState(true)
-  const [closeSales, setCloseSales] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
-  const [err, setErr] = React.useState("")
-
-  const submit = async () => {
-    setBusy(true)
-    setErr("")
-    try {
-      const res = await fetch(`${API_URL}/api/organizer/events/${eventId}/postpone`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          new_start_time: start || undefined,
-          reason: reason.trim() || undefined,
-          notify,
-          close_sales: closeSales,
-        }),
-      })
-      const body = await res.json()
-      if (!body?.success) {
-        setErr(body?.message || "Failed to postpone.")
-        return
-      }
-      onDone(body.message || "Event postponed.", body.queued === true)
-    } catch {
-      setErr("Network error.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={() => !busy && onClose()}
-    >
-      <div
-        className="w-full max-w-md rounded-2xl bg-card dark:ring-1 dark:ring-white/10 p-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground">Postpone event</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Mark this event as postponed. Existing tickets stay valid.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="rounded p-1 text-muted-foreground hover:bg-muted"
-            aria-label="Close"
-          >
-            <XCircle className="h-5 w-5" />
-          </button>
-        </div>
-
-        {err && (
-          <div className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {err}
-          </div>
-        )}
-
-        <div className="space-y-4">
-          {/* Sales mode */}
-          <div>
-            <span className="mb-1.5 block text-sm font-medium text-foreground">While postponed</span>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setCloseSales(false)}
-                className={cn(
-                  "rounded-lg border p-3 text-left transition-colors",
-                  !closeSales
-                    ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-                    : "border-border hover:border-primary/40 hover:bg-muted/40",
-                )}
-              >
-                <span className="block text-sm font-semibold text-foreground">Keep selling tickets</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">Buyers can still book for the new date.</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCloseSales(true)}
-                className={cn(
-                  "rounded-lg border p-3 text-left transition-colors",
-                  closeSales
-                    ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-                    : "border-border hover:border-primary/40 hover:bg-muted/40",
-                )}
-              >
-                <span className="block text-sm font-semibold text-foreground">Stop ticket sales</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">Tickets can&rsquo;t be bought for now.</span>
-              </button>
-            </div>
-          </div>
-
-          {/* New date — optional */}
-          <div>
-            <label htmlFor="postpone-start" className="mb-1.5 block text-sm font-medium text-foreground">
-              New date <span className="text-muted-foreground">(optional)</span>
-            </label>
-            <Input
-              id="postpone-start"
-              type="datetime-local"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Leave empty to postpone with the new date announced later.
-            </p>
-          </div>
-
-          {/* Reason */}
-          <div>
-            <label htmlFor="postpone-reason" className="mb-1.5 block text-sm font-medium text-foreground">
-              Reason <span className="text-muted-foreground">(optional)</span>
-            </label>
-            <p className="mb-1.5 text-xs text-muted-foreground">
-              This message is included in the email and SMS sent to confirmed attendees, so please
-              word it formally and clearly.
-            </p>
-            <textarea
-              id="postpone-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={3}
-              maxLength={500}
-              placeholder="e.g. Due to adverse weather, the event has been rescheduled for everyone's safety."
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="checkbox"
-              checked={notify}
-              onChange={(e) => setNotify(e.target.checked)}
-              className="h-4 w-4 rounded border-border"
-            />
-            Notify confirmed attendees by email &amp; SMS
-          </label>
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button size="sm" onClick={submit} disabled={busy}>
-            {busy ? <Loader className="animate-spin" /> : <CalendarClock />}
-            {busy ? "Postponing…" : "Postpone event"}
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
 

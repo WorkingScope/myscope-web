@@ -7,12 +7,16 @@ import toast from "react-hot-toast"
 import {
   AlertCircle,
   Calendar,
+  CalendarClock,
   Check,
   Edit3,
   ImageIcon,
   Loader,
   MessageSquare,
+  PauseCircle,
+  PlayCircle,
   Plus,
+  RotateCcw,
   Send,
   Tag,
   Trash2,
@@ -25,6 +29,7 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { BannerGalleryField } from "@/components/organizer/banner-gallery-field"
 import { EventManageSidebar } from "@/components/organizer/event-manage-sidebar"
+import { PostponeModal } from "@/components/organizer/postpone-modal"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
@@ -49,6 +54,8 @@ interface EventRow {
   seating_mode?: "none" | "free" | "zoned" | "reserved" | null
   approval_status: ApprovalStatus
   rejection_reason: string | null
+  postponed?: boolean
+  postponed_to?: string | null
   // Reserved-seating layout state.
   layout_source?: "grid" | "custom" | "visual" | null
   layout_status?: "ready" | "pending" | null
@@ -128,6 +135,12 @@ export default function EditEventPage() {
   const [lastDecline, setLastDecline] = React.useState<PendingEdit | null>(null)
   const [savedNotice, setSavedNotice] = React.useState<{ kind: "queued" | "saved"; text: string } | null>(null)
 
+  // Live-event controls — moved here from the manage dashboard's header so
+  // Edit event is the one place for every event-settings mutation.
+  const [headerBusy, setHeaderBusy] = React.useState<null | "pause" | "resume" | "unpostpone">(null)
+  const [headerMsg, setHeaderMsg] = React.useState<{ text: string; tone: "ok" | "err" | "info" } | null>(null)
+  const [postponeOpen, setPostponeOpen] = React.useState(false)
+
   const [form, setForm] = React.useState({
     title: "",
     description: "",
@@ -195,6 +208,73 @@ export default function EditEventPage() {
       cancelled = true
     }
   }, [user, id])
+
+  // Lightweight refetch of just event + ticket types (not the full loading
+  // state) — used after pause/resume/postpone actions below.
+  const refreshEventAndTickets = React.useCallback(async () => {
+    if (!id) return
+    try {
+      const res = await fetch(`${API_URL}/api/organizer/events/${id}`, { credentials: "include" })
+      const data = await res.json()
+      if (data?.success) {
+        setEvent(data.data?.event ?? null)
+        setTicketTypes(data.data?.ticket_types ?? [])
+      }
+    } catch { /* stays stale, controls just show the pre-action state for a tick */ }
+  }, [id])
+
+  // Sales are "paused" only when EVERY ticket type is inactive. If even one
+  // tier is selling, we're live. Empty list = not paused (defensive default).
+  const salesPaused = ticketTypes.length > 0 && ticketTypes.every((t) => t.is_active === false)
+
+  const toggleSales = async (resume: boolean) => {
+    if (!id) return
+    setHeaderBusy(resume ? "resume" : "pause")
+    setHeaderMsg(null)
+    try {
+      const path = resume ? "resume-sales" : "pause-sales"
+      const res = await fetch(`${API_URL}/api/organizer/events/${id}/${path}`, {
+        method: "POST",
+        credentials: "include",
+      })
+      const body = await res.json()
+      // For organizers, the backend returns 202 + queued:true and the live
+      // sales state DOES NOT change yet (admin must approve).
+      const queued = body?.queued === true
+      setHeaderMsg({
+        text: body?.message || (body?.success ? "Updated." : "Failed."),
+        tone: !body?.success ? "err" : queued ? "info" : "ok",
+      })
+      if (body?.success && !queued) await refreshEventAndTickets()
+    } catch {
+      setHeaderMsg({ text: "Network error.", tone: "err" })
+    } finally {
+      setHeaderBusy(null)
+    }
+  }
+
+  const unpostponeEvent = async () => {
+    if (!id) return
+    if (!confirm("Undo postpone? The event returns to its scheduled date and ticket sales reopen.")) return
+    setHeaderBusy("unpostpone")
+    setHeaderMsg(null)
+    try {
+      const res = await fetch(`${API_URL}/api/organizer/events/${id}/unpostpone`, {
+        method: "POST",
+        credentials: "include",
+      })
+      const body = await res.json()
+      setHeaderMsg({
+        text: body?.message || (body?.success ? "Reopened." : "Failed."),
+        tone: body?.success ? "ok" : "err",
+      })
+      if (body?.success) await refreshEventAndTickets()
+    } catch {
+      setHeaderMsg({ text: "Network error.", tone: "err" })
+    } finally {
+      setHeaderBusy(null)
+    }
+  }
 
   // Editable statuses match the backend's PATCH gate
   // (organizerEvents.js — `['draft', 'pending', 'approved', 'rejected']`).
@@ -328,14 +408,94 @@ export default function EditEventPage() {
       <div className="min-w-0 flex-1 p-4 sm:p-6">
       <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Edit event</h1>
           <div className="mt-2">
             <Badge variant={status.variant}>{status.label}</Badge>
           </div>
         </div>
+
+        {/* Live-event controls — pause/resume sales and postpone/undo
+            postpone, only relevant once the event is actually live. */}
+        {event.approval_status === "approved" && (
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+            {salesPaused ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => toggleSales(true)}
+                disabled={headerBusy !== null}
+                className="hover:bg-card hover:shadow-sm"
+              >
+                {headerBusy === "resume" ? <Loader className="animate-spin" /> : <PlayCircle />}
+                Resume sales
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => toggleSales(false)}
+                disabled={headerBusy !== null}
+                className="hover:bg-card hover:shadow-sm"
+              >
+                {headerBusy === "pause" ? <Loader className="animate-spin" /> : <PauseCircle />}
+                Pause sales
+              </Button>
+            )}
+            {event.postponed ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={unpostponeEvent}
+                disabled={headerBusy !== null}
+                className="hover:bg-card hover:shadow-sm"
+              >
+                {headerBusy === "unpostpone" ? <Loader className="animate-spin" /> : <RotateCcw />}
+                Undo postpone
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPostponeOpen(true)}
+                disabled={headerBusy !== null}
+                className="hover:bg-card hover:shadow-sm"
+              >
+                <CalendarClock />
+                Postpone
+              </Button>
+            )}
+          </div>
+        )}
       </div>
+
+      {headerMsg && (
+        headerMsg.tone === "ok" ? (
+          <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{headerMsg.text}</p>
+        ) : (
+          <div className={cn(
+            "rounded-md border px-3 py-2 text-sm",
+            headerMsg.tone === "info"
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+              : "border-destructive/30 bg-destructive/10 text-destructive",
+          )}>
+            {headerMsg.text}
+          </div>
+        )
+      )}
+
+      {postponeOpen && (
+        <PostponeModal
+          eventId={id!}
+          onClose={() => setPostponeOpen(false)}
+          onDone={(msg, queued) => {
+            setPostponeOpen(false)
+            setHeaderMsg({ text: msg, tone: queued ? "info" : "ok" })
+            if (!queued) refreshEventAndTickets()
+          }}
+        />
+      )}
 
       {/* Rejection reason */}
       {event.approval_status === "rejected" && event.rejection_reason && (
