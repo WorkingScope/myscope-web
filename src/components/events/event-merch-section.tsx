@@ -58,11 +58,12 @@ export function EventMerchSection({ eventId, eventTitle }: { eventId: string; ev
         </Link>
       </div>
 
-      {/* Horizontally scrollable/swipeable merch row — mirrors the public
-          shop card style (sharp corners, ring + shadow, portrait 3:4 with
-          gradient lift) but drops the chips and CTA since these are teaser
-          cards. The wider card lives on /shop. Scroll-snap so a swipe lands
-          on a full card instead of stopping mid-card. */}
+      {/* Horizontally scrollable/swipeable merch row — same flat-card
+          pattern as the event card (rounded-2xl, thin border, scoped
+          background-brighten hover, square cover) but drops the chips and
+          CTA since these are teaser cards. The wider card lives on /shop.
+          Scroll-snap so a swipe lands on a full card instead of stopping
+          mid-card. */}
       <div className="mt-3 flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {products.map((p) => {
           const cover = Array.isArray(p.images) && p.images[0]
@@ -71,15 +72,15 @@ export function EventMerchSection({ eventId, eventTitle }: { eventId: string; ev
             <Link
               key={p.id}
               href={`/shop/${p.id}`}
-              className="group flex w-36 shrink-0 snap-start flex-col overflow-hidden bg-card text-card-foreground shadow-sm ring-1 ring-border/60 transition-all duration-200 hover:shadow-md hover:ring-primary/25 sm:w-44"
+              className="flex w-36 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-card-foreground transition-colors duration-200 hover:border-primary/40 hover:bg-muted/60 dark:bg-[#0b0a10] dark:hover:bg-[#1a1626] sm:w-44"
             >
-              <div className="relative aspect-3/4 overflow-hidden bg-card">
+              <div className="relative aspect-square overflow-hidden bg-card">
                 {cover ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={cover}
                     alt={p.title}
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-muted text-muted-foreground">
@@ -93,7 +94,7 @@ export function EventMerchSection({ eventId, eventTitle }: { eventId: string; ev
                 )}
               </div>
               <div className="flex flex-1 flex-col gap-1 p-3">
-                <div className="line-clamp-2 text-xs font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
+                <div className="line-clamp-2 text-xs font-bold leading-snug tracking-tight text-foreground">
                   {p.title}
                 </div>
                 <div className="mt-auto pt-1">
