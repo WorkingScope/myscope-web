@@ -2,8 +2,9 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { QRCodeSVG } from "qrcode.react"
+import { EventManageSidebar } from "@/components/organizer/event-manage-sidebar"
 import {
   AlertCircle,
   ArrowLeft,
@@ -213,9 +214,21 @@ const formatRelative = (iso?: string | null) => {
 // Top-level page
 // ===========================================================================
 
+// useSearchParams() requires a Suspense boundary (Next 16 fails prerender
+// otherwise) — move the page body into an inner component, same pattern as
+// src/app/auth/login/page.tsx.
 export default function OrganizerEventControlPage() {
+  return (
+    <React.Suspense fallback={<div className="flex h-64 items-center justify-center"><Loader className="h-6 w-6 animate-spin text-muted-foreground" /></div>}>
+      <OrganizerEventControlPageInner />
+    </React.Suspense>
+  )
+}
+
+function OrganizerEventControlPageInner() {
   const router = useRouter()
   const params = useParams<{ id: string }>()
+  const searchParams = useSearchParams()
   const eventId = params?.id
   const { user, loading: authLoading } = useOrganizerGuard(`/organizer/events/${eventId}`)
 
@@ -225,7 +238,13 @@ export default function OrganizerEventControlPage() {
   const [tickets, setTickets] = React.useState<TicketType[] | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
-  const [tab, setTab] = React.useState<Tab>("overview")
+  // Initial tab honors a `?tab=` query param so links from the Edit event
+  // page's sidebar (a separate route) land directly on the right tab here
+  // instead of always resetting to Overview.
+  const [tab, setTab] = React.useState<Tab>(() => {
+    const fromQuery = searchParams?.get("tab")
+    return (TABS.some((t) => t.value === fromQuery) ? fromQuery : "overview") as Tab
+  })
   // Header-action busy flags (one at a time is fine).
   const [headerBusy, setHeaderBusy] = React.useState<null | "pause" | "resume" | "unpostpone">(null)
   // tone="info" used for "submitted for admin review" responses on
@@ -378,7 +397,14 @@ export default function OrganizerEventControlPage() {
   const canEdit = ["draft", "pending", "approved", "rejected"].includes(event.approval_status)
 
   return (
-    <div className="space-y-5">
+    <div className="flex">
+      {/* Manage sidebar — shared with the Edit event page (see
+          event-manage-sidebar.tsx) so the two screens read as one
+          connected dashboard. Desktop only; below lg, the horizontal tab
+          row further down (wrapped in lg:hidden) takes over instead. */}
+      <EventManageSidebar mode="manage" eventId={eventId!} activeTab={tab} onTabChange={setTab} />
+
+      <div className="min-w-0 flex-1 space-y-5 p-4 sm:p-6">
       {/* Header */}
       <div className="rounded-2xl bg-card p-4 shadow-sm dark:ring-1 dark:ring-white/10 sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -522,10 +548,11 @@ export default function OrganizerEventControlPage() {
         />
       )}
 
-      {/* Tab bar — single-row scroll instead of wrap, so nine tabs never
+      {/* Tab bar — mobile/tablet fallback only (the sidebar above handles
+          lg+). Single-row scroll instead of wrap, so nine tabs never
           produce a ragged last line and every tab gets identical styling
           regardless of how many fit before the fold. */}
-      <div className="overflow-x-auto rounded-lg bg-card shadow-sm dark:ring-1 dark:ring-white/10">
+      <div className="overflow-x-auto rounded-lg bg-card shadow-sm dark:ring-1 dark:ring-white/10 lg:hidden">
         <div className="flex w-max min-w-full gap-1 p-1">
           {TABS.map((t) => {
             const Icon = t.icon
@@ -562,6 +589,7 @@ export default function OrganizerEventControlPage() {
         {tab === "waitlist"  && <WaitlistTab  eventId={eventId!} />}
         {tab === "comms"     && <CommsTab     eventId={eventId!} />}
         {tab === "invite"    && <InviteTab    eventId={eventId!} tickets={tickets} />}
+      </div>
       </div>
     </div>
   )
@@ -675,29 +703,6 @@ function OverviewTab({ eventId }: { eventId: string }) {
         />
       </div>
 
-      {/* Invitations — small standalone tile so it doesn't crowd the headline
-          row when the organizer hasn't used the Invite tab yet. */}
-      <div className="rounded-xl bg-card shadow-sm dark:ring-1 dark:ring-white/10 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Invitations</div>
-            <div className="mt-1 text-xl font-bold text-foreground">{invitesValue}</div>
-            {invites && invites.failed > 0 && (
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                {invites.sent} sent · {invites.failed} failed
-              </div>
-            )}
-          </div>
-          <Send className="h-5 w-5 text-muted-foreground" />
-        </div>
-      </div>
-
-      {/* Communications — email + SMS counts per type (booking confirmation,
-          postponement, etc.). Same component the standalone analytics page used. */}
-      <EventCommunicationsCard
-        endpoint={`/api/organizer/events/${eventId}/communications`}
-      />
-
       {/* Per-tier sold + revenue breakdown — pulled from /analytics response. */}
       {data.ticket_types && data.ticket_types.length > 0 && (
         <section className="rounded-xl bg-card shadow-sm dark:ring-1 dark:ring-white/10">
@@ -742,6 +747,29 @@ function OverviewTab({ eventId }: { eventId: string }) {
           </div>
         </section>
       )}
+
+      {/* Invitations — small standalone tile so it doesn't crowd the headline
+          row when the organizer hasn't used the Invite tab yet. */}
+      <div className="rounded-xl bg-card shadow-sm dark:ring-1 dark:ring-white/10 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Invitations</div>
+            <div className="mt-1 text-xl font-bold text-foreground">{invitesValue}</div>
+            {invites && invites.failed > 0 && (
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {invites.sent} sent · {invites.failed} failed
+              </div>
+            )}
+          </div>
+          <Send className="h-5 w-5 text-muted-foreground" />
+        </div>
+      </div>
+
+      {/* Communications — email + SMS counts per type (booking confirmation,
+          postponement, etc.). Same component the standalone analytics page used. */}
+      <EventCommunicationsCard
+        endpoint={`/api/organizer/events/${eventId}/communications`}
+      />
     </div>
   )
 }
