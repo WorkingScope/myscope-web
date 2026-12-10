@@ -414,7 +414,7 @@ export default function EventDetailsPage() {
  return (
   <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
    {/* Hero — cinematic poster + info */}
-   <section className="relative mb-10 overflow-hidden border border-border bg-muted">
+   <section className="relative mb-10 overflow-hidden rounded-2xl border border-border/60 bg-muted">
     {/* Blurred backdrop — always the MAIN banner, never changes as the
         poster carousel cycles, so the page tone stays stable. */}
     {mainBanner ? (
@@ -514,7 +514,7 @@ export default function EventDetailsPage() {
 
      {/* Poster — carousel over all banners. The blurred backdrop above stays
          pinned to the main banner; only this poster cycles. */}
-     <div className="order-1 relative aspect-3/4 w-full max-w-[300px] mx-auto overflow-hidden bg-black/30 shadow-2xl ring-1 ring-white/10 lg:order-2 lg:mx-0 lg:max-w-none">
+     <div className="order-1 relative aspect-square w-full max-w-[300px] mx-auto overflow-hidden rounded-xl bg-black/30 ring-1 ring-white/10 lg:order-2 lg:mx-0 lg:max-w-none">
       {activeBanner ? (
        // eslint-disable-next-line @next/next/no-img-element
        <img
