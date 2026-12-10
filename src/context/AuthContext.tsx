@@ -16,30 +16,20 @@ interface User {
   nic?: string;
 }
 
-interface AuthResult {
-  success: boolean;
-  error?: string;
-  // 'EMAIL_NOT_VERIFIED' surfaces from /login when account isn't verified yet.
-  code?: 'EMAIL_NOT_VERIFIED' | string;
-  // Set when /register succeeds — the account exists but isn't logged in yet.
-  needsVerification?: boolean;
-}
-
 interface AuthContextType {
   user: User | null;
   // Sentinel: 'cookie' when authenticated via httpOnly cookie, null otherwise.
   // Kept in the interface so existing `if (!token)` checks continue to work.
   token: string | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<AuthResult>;
-  register: (name: string, email: string, password: string) => Promise<AuthResult>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
   updateUser: (userData: Partial<User>) => Promise<{ success: boolean; error?: string }>;
+  // MyScope is Google-only — these are the sole sign-in entry points. Email/
+  // password register + login + OTP verification were removed (the public
+  // /register endpoint was the fake-account vector).
   googleLogin: (credential: string) => Promise<{ success: boolean; error?: string }>;
   googleLoginWithAccessToken: (accessToken: string) => Promise<{ success: boolean; error?: string; user?: User }>;
-  verifyEmail: (email: string, otp: string) => Promise<AuthResult>;
-  resendVerification: (email: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -104,101 +94,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(null);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const register = async (name: string, email: string, password: string): Promise<AuthResult> => {
-    try {
-      const response = await fetch(`${API_URL}/api/auth/register`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
-      });
-
-      const data = await response.json();
-
-      // Backend creates the account but doesn't issue a cookie until verification.
-      if (data.success) {
-        return { success: true, needsVerification: true };
-      }
-      return { success: false, error: data.message || 'Registration failed' };
-    } catch (error) {
-      console.error('Registration error:', error);
-      return { success: false, error: 'Network error. Please try again.' };
-    }
-  };
-
-  const login = async (email: string, password: string): Promise<AuthResult> => {
-    try {
-      const response = await fetch(`${API_URL}/api/auth/login`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        // /login response shape: { success, user, token } (user at the top level)
-        const rawUser = data.data?.user ?? data.user;
-        if (rawUser) {
-          setUser(mapUser(rawUser));
-          setToken(COOKIE_SENTINEL);
-        } else {
-          // Cookie was set but body lacks user — pick it up via checkAuth.
-          await checkAuth();
-        }
-        return { success: true };
-      }
-      // Surface EMAIL_NOT_VERIFIED so callers can redirect to /auth/verify-email.
-      return { success: false, error: data.message || 'Login failed', code: data.code };
-    } catch (error) {
-      console.error('Login error:', error);
-      return { success: false, error: 'Network error. Please try again.' };
-    }
-  };
-
-  const verifyEmail = async (email: string, otp: string): Promise<AuthResult> => {
-    try {
-      const response = await fetch(`${API_URL}/api/auth/verify-email`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp }),
-      });
-      const data = await response.json();
-      if (data.success) {
-        // Verify endpoint also sets the auth cookie + returns the user.
-        if (data.data?.user) {
-          setUser(mapUser(data.data.user));
-          setToken(COOKIE_SENTINEL);
-        }
-        return { success: true };
-      }
-      return { success: false, error: data.message || 'Verification failed' };
-    } catch (error) {
-      console.error('Verify-email error:', error);
-      return { success: false, error: 'Network error. Please try again.' };
-    }
-  };
-
-  const resendVerification = async (email: string) => {
-    try {
-      const response = await fetch(`${API_URL}/api/auth/resend-verification`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await response.json();
-      return data.success
-        ? { success: true }
-        : { success: false, error: data.message || 'Could not resend code' };
-    } catch (error) {
-      console.error('Resend-verification error:', error);
-      return { success: false, error: 'Network error. Please try again.' };
     }
   };
 
@@ -298,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, checkAuth, updateUser, googleLogin, googleLoginWithAccessToken, verifyEmail, resendVerification }}>
+    <AuthContext.Provider value={{ user, token, loading, logout, checkAuth, updateUser, googleLogin, googleLoginWithAccessToken }}>
       {children}
     </AuthContext.Provider>
   );
