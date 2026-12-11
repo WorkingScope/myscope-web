@@ -37,6 +37,7 @@ import {
 import { pickBestOffer, type EventOffer } from "@/lib/offers"
 import { launchDialogCheckout } from "@/lib/dialogCheckout"
 import { launchKokoCheckout } from "@/lib/kokoCheckout"
+import { TurnstileWidget, turnstileConfigured } from "@/components/security/turnstile-widget"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
@@ -116,6 +117,10 @@ function CheckoutPageInner() {
  const [loadError, setLoadError] = React.useState("")
  const [submitting, setSubmitting] = React.useState(false)
  const [submitError, setSubmitError] = React.useState("")
+ // Cloudflare Turnstile token for the payment-init call. Empty until the
+ // widget solves; the Pay button is gated on it only when Turnstile is
+ // actually configured (turnstileConfigured), so it's a no-op otherwise.
+ const [turnstileToken, setTurnstileToken] = React.useState("")
 
  // Two-step wizard: 0 = "Choose" (seat map / ticket picker + summary),
  // 1 = "Pay" (attendee details + gift recipients + payment). The 2nd step
@@ -709,7 +714,7 @@ function CheckoutPageInner() {
    // buyer never sees an intermediate page. On ANY payment-init failure we
    // fall back to the booking page, where the existing pay button lets them
    // retry — the booking (Pending) is never lost.
-   const initBody = JSON.stringify({ bookingId, ...(guestToken ? { guestToken } : {}) })
+   const initBody = JSON.stringify({ bookingId, ...(guestToken ? { guestToken } : {}), ...(turnstileToken ? { turnstileToken } : {}) })
    try {
     if (kokoAvailable && paymentMethod === "koko") {
      const kres = await fetch(`${API_URL}/api/payments/initialize-event-koko`, {
@@ -1480,6 +1485,13 @@ function CheckoutPageInner() {
        </label>
       )}
 
+      {/* Bot challenge — only renders when NEXT_PUBLIC_TURNSTILE_SITE_KEY is
+          set; its token is required server-side before a billable payment is
+          initialized. Shown on the Pay step for paid bookings only. */}
+      {step === 1 && total > 0 && (
+       <TurnstileWidget onVerify={setTurnstileToken} className="my-1" />
+      )}
+
       {/* Step-aware primary action.
             · step 0 → "Continue to payment" — type=button, advances to step 1.
             · step 1 → "Pay" — type=submit, fires handleCheckout. Back link
@@ -1500,7 +1512,7 @@ function CheckoutPageInner() {
          type="submit"
          size="lg"
          className="hidden w-full lg:inline-flex"
-         disabled={submitting || (isReserved ? ticketCount === 0 : nonReservedCount === 0)}
+         disabled={submitting || (isReserved ? ticketCount === 0 : nonReservedCount === 0) || (turnstileConfigured && total > 0 && !turnstileToken)}
         >
          {submitting ? "Processing…" : total === 0 ? "Reserve" : `Pay ${formatLkr(isKoko ? total / 3 : total)}`}
         </Button>
@@ -1534,7 +1546,7 @@ function CheckoutPageInner() {
           type="submit"
           size="lg"
           className="w-full"
-          disabled={submitting || (isReserved ? ticketCount === 0 : nonReservedCount === 0)}
+          disabled={submitting || (isReserved ? ticketCount === 0 : nonReservedCount === 0) || (turnstileConfigured && total > 0 && !turnstileToken)}
          >
           {submitting ? "Processing…" : total === 0 ? "Reserve" : `Pay ${formatLkr(isKoko ? total / 3 : total)}`}
          </Button>
