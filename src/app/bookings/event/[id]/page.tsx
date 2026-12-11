@@ -20,6 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import { CheckoutSteps } from '@/components/checkout/checkout-steps';
 import { launchDialogCheckout } from '@/lib/dialogCheckout';
 import { launchKokoCheckout } from '@/lib/kokoCheckout';
+import { TurnstileWidget, turnstileConfigured } from '@/components/security/turnstile-widget';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -153,6 +154,9 @@ export default function EventBookingDetailPage() {
  const [paymentError, setPaymentError] = useState('');
  const [cancelling, setCancelling] = useState(false);
  const [paying, setPaying] = useState(false);
+ // Cloudflare Turnstile token required before (re)initializing a billable
+ // payment; gated only when Turnstile is configured (turnstileConfigured).
+ const [turnstileToken, setTurnstileToken] = useState('');
  // 'card' → Dialog; 'koko' → Koko BNPL. Only user-selectable when kokoAvailable.
  const [paymentMethod, setPaymentMethod] = useState<'card' | 'koko'>('card');
  // Global feature flag AND the admin's per-event override — both must allow
@@ -464,6 +468,7 @@ export default function EventBookingDetailPage() {
     body: JSON.stringify({
      bookingId: data.booking.id,
      ...(guestToken ? { guestToken } : {}),
+     ...(turnstileToken ? { turnstileToken } : {}),
     }),
    });
    const body = await res.json();
@@ -497,6 +502,7 @@ export default function EventBookingDetailPage() {
      bookingId: data.booking.id,
      // Backend allows guest payment init when this token matches the row.
      ...(guestToken ? { guestToken } : {}),
+     ...(turnstileToken ? { turnstileToken } : {}),
     }),
    });
    const body = await res.json();
@@ -880,10 +886,13 @@ export default function EventBookingDetailPage() {
         </div>
        </div>
       )}
+      {/* Bot challenge — renders only when Turnstile is configured; its token
+          is required server-side before the payment is (re)initialized. */}
+      <TurnstileWidget onVerify={setTurnstileToken} className="mx-auto" />
       <button
        type="button"
        onClick={handlePay}
-       disabled={paying}
+       disabled={paying || (turnstileConfigured && !turnstileToken)}
        className="inline-flex w-full items-center justify-center gap-2 px-6 py-3.5 text-base font-inter font-semibold disabled:opacity-60 disabled:cursor-not-allowed bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm rounded-lg"
       >
        {paying && <Loader className="w-5 h-5 animate-spin" />}
