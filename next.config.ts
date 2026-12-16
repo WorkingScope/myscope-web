@@ -16,6 +16,42 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
+    // Content-Security-Policy — REPORT-ONLY for now (Content-Security-Policy-
+    // Report-Only), deliberately NOT enforced yet. This app has real, hard-to-
+    // fully-audit-from-code integrations that a wrong/strict CSP could break
+    // silently in production: Google Identity Services (OAuth popup/script),
+    // the Koko BNPL checkout (a real <form> POST to a hosted domain, which
+    // IS governed by `form-action` — unlike Dialog's plain
+    // `window.location.href` redirect in src/lib/dialogCheckout.ts, which
+    // CSP doesn't restrict at all), Sentry error reporting, and the YouTube-
+    // nocookie trailer embed. Report-Only mode logs violations to the
+    // browser console / a report endpoint without blocking anything, so this
+    // is zero functional risk — it exists to gather real violation data
+    // before anyone flips this to an enforced `Content-Security-Policy`
+    // header. Review DevTools console reports across the Google-login flow,
+    // an event checkout (both Dialog and Koko), and a trailer-embed page
+    // before ever enforcing.
+    const csp = [
+      "default-src 'self'",
+      // 'unsafe-inline' is required because Next.js App Router ships its own
+      // inline hydration/RSC scripts without a nonce wired up here (that
+      // would need middleware changes — a separate, larger follow-up).
+      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https://*.supabase.co https://o4511461186732032.ingest.us.sentry.io https://accounts.google.com",
+      "frame-src https://www.youtube-nocookie.com https://accounts.google.com",
+      // Koko's hosted checkout domain isn't in client code (the backend
+      // returns it dynamically) — left unscoped here deliberately so
+      // Report-Only surfaces the real domain in violation reports instead of
+      // guessing; add it before ever enforcing.
+      "form-action 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+    ].join('; ');
+
     return [
       {
         source: "/:path*",
@@ -35,6 +71,7 @@ const nextConfig: NextConfig = {
           // camera=(self), not camera=() — src/app/scanner/page.tsx uses
           // getUserMedia (via html5-qrcode) for QR scanning.
           { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
+          { key: "Content-Security-Policy-Report-Only", value: csp },
         ],
       },
     ];
