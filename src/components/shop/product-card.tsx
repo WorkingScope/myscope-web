@@ -40,24 +40,23 @@ export interface ShopProductData {
 
 // Extracted from src/app/shop/page.tsx so the homepage's "Upcoming events"
 // section can reuse the exact same card when its Shop pill is active —
-// mirrors src/components/events/event-card.tsx, which /events and the
-// homepage already both share for events.
-//
-// Visual treatment mirrors the event card so the shop grid reads as part of
-// the same site, not a different surface:
-//   * Sharp ring-1 + shadow-sm (no rounded-xl chrome)
-//   * Portrait 3:4 banner with hover scale
-//   * Floating badges top-right, organizer row under the image
-//   * Price + CTA stacked at the bottom with rounded-none button
+// mirrors src/components/events/event-card.tsx exactly, which /events and
+// the homepage already both share for events, so the shop grid reads as
+// part of the same site, not a different surface:
+//   * rounded-2xl + thin border, brighten-on-hover (border + bg), not ring/shadow
+//   * Square banner (same as the event poster), no hover zoom — the card's
+//     own border/background shift IS the hover feedback, same as EventCard
+//   * Soft bottom gradient under the image, floating badges top-right
+//   * Price + CTA stacked at the bottom with a rounded-md button
 export function ProductCard({ product: p }: { product: ShopProductData }) {
   const cover = Array.isArray(p.images) && p.images[0]
   const soldOut = p.status === "sold_out" || p.stock_quantity <= 0
 
   return (
-    <article className="group relative flex flex-col overflow-hidden bg-card text-card-foreground shadow-sm ring-1 ring-border/60 transition-all duration-200 hover:shadow-md hover:ring-primary/25">
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-card-foreground transition-colors duration-200 hover:border-primary/40 hover:bg-muted/60 dark:bg-[#0b0a10] dark:hover:bg-[#1a1626]">
       <Link
         href={`/shop/${p.id}`}
-        className="relative block aspect-3/4 overflow-hidden bg-muted"
+        className="relative block aspect-square overflow-hidden bg-muted"
         aria-label={p.title}
       >
         {cover ? (
@@ -65,7 +64,7 @@ export function ProductCard({ product: p }: { product: ShopProductData }) {
           <img
             src={cover}
             alt={p.title}
-            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            className="h-full w-full object-cover"
             onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
           />
         ) : (
@@ -79,9 +78,13 @@ export function ProductCard({ product: p }: { product: ShopProductData }) {
             <Badge variant="destructive">Sold out</Badge>
           </div>
         )}
+
+        {/* Soft bottom shading — lifts the product photo against any
+            background, same treatment as the event card's poster. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/40 via-black/10 to-transparent" />
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2 p-3 sm:gap-3 sm:p-4">
+      <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:gap-2 sm:p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {p.category && (
             <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary sm:px-2.5 sm:text-[10px]">
@@ -101,7 +104,7 @@ export function ProductCard({ product: p }: { product: ShopProductData }) {
         </div>
 
         <Link href={`/shop/${p.id}`} className="-mt-1">
-          <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-base">
+          <h3 className="line-clamp-2 text-base font-bold leading-snug tracking-tight text-foreground sm:text-lg">
             {p.title}
           </h3>
         </Link>
@@ -139,7 +142,7 @@ export function ProductCard({ product: p }: { product: ShopProductData }) {
           </div>
         )}
 
-        <div className="mt-auto space-y-2 border-t border-border pt-2 sm:space-y-3 sm:pt-3">
+        <div className="mt-auto space-y-1.5 border-t border-border pt-2 sm:space-y-2 sm:pt-2.5">
           <div>
             <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[10px]">
               {p.currency}
@@ -152,7 +155,7 @@ export function ProductCard({ product: p }: { product: ShopProductData }) {
             asChild
             size="sm"
             variant={soldOut ? "outline" : "default"}
-            className="w-full rounded-none text-xs sm:text-sm"
+            className="w-full rounded-md text-xs sm:text-sm"
             disabled={soldOut}
           >
             <Link href={`/shop/${p.id}`}>

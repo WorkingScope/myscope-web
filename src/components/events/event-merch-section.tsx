@@ -74,7 +74,7 @@ export function EventMerchSection({ eventId, eventTitle }: { eventId: string; ev
               href={`/shop/${p.id}`}
               className="flex w-36 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-card-foreground transition-colors duration-200 hover:border-primary/40 hover:bg-muted/60 dark:bg-[#0b0a10] dark:hover:bg-[#1a1626] sm:w-44"
             >
-              <div className="relative aspect-square overflow-hidden bg-card">
+              <div className="relative aspect-square overflow-hidden bg-muted">
                 {cover ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -92,8 +92,11 @@ export function EventMerchSection({ eventId, eventTitle }: { eventId: string; ev
                     Sold out
                   </span>
                 )}
+                {/* Soft bottom shading — same treatment as the event card's
+                    poster, so this teaser reads as the same visual family. */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 via-black/10 to-transparent" />
               </div>
-              <div className="flex flex-1 flex-col gap-1 p-3">
+              <div className="flex flex-1 flex-col gap-1.5 p-2.5">
                 <div className="line-clamp-2 text-xs font-bold leading-snug tracking-tight text-foreground">
                   {p.title}
                 </div>

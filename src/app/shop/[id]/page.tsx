@@ -67,6 +67,12 @@ interface Product {
   // top of the global NEXT_PUBLIC_KOKO_ENABLED flag. Same absent-means-true
   // default as above.
   koko_enabled?: boolean
+  // Raw FK — always present (it's how the product itself is linked), unlike
+  // `organizer` below which is an enrichment join that can come back null
+  // (e.g. a dangling organizer_id with no organizer_profiles row). Purchase
+  // must key off this, never off `organizer`, or a missing/incomplete
+  // profile silently hides the entire Buy section.
+  organizer_id: string
   organizer: Organizer | null
   event: ProductEvent | null
 }
@@ -88,7 +94,7 @@ export default function ProductDetailPage() {
   const [activeImage, setActiveImage] = React.useState(0)
   const [qty, setQty] = React.useState(1)
   const [justAdded, setJustAdded] = React.useState(false)
-  const { cart, add } = useShopCart(product?.organizer?.id ?? null)
+  const { cart, add } = useShopCart(product?.organizer_id ?? null)
   const inCart = cart.find(c => c.product_id === product?.id)
 
   React.useEffect(() => {
@@ -300,8 +306,13 @@ export default function ProductDetailPage() {
             )}
 
             {/* Buy CTA — Phase 2 cart-driven flow. Login-required checkout
-                lives on the cart page; the product page just stages the add. */}
-            {product.organizer && (
+                lives on the cart page; the product page just stages the add.
+                Gated on organizer_id (always present — it's the real FK),
+                never on `organizer` (an enrichment join that can legitimately
+                come back null, e.g. a dangling organizer_id with no
+                organizer_profiles row) — a missing/incomplete brand profile
+                must never hide the ability to actually buy the product. */}
+            {product.organizer_id && (
               <section className="rounded-xl border border-border bg-card p-4">
                 {!soldOut && (
                   <div className="flex flex-wrap items-center gap-3">
@@ -332,7 +343,7 @@ export default function ProductDetailPage() {
                       onClick={() => {
                         add({
                           product_id:   product.id,
-                          organizer_id: product.organizer!.id,
+                          organizer_id: product.organizer_id,
                           title:        product.title,
                           image:        product.images?.[0] || null,
                           unit_price:   Number(product.price),
@@ -370,8 +381,12 @@ export default function ProductDetailPage() {
                   </Link>
                 )}
 
+                {/* Organizer brand strip — purely decorative/informational,
+                    degrades to a generic placeholder when the brand profile
+                    enrichment is missing rather than being required for the
+                    section (and the Buy flow above it) to render at all. */}
                 <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
-                  {product.organizer.profile_image_url ? (
+                  {product.organizer?.profile_image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={product.organizer.profile_image_url}
@@ -386,9 +401,9 @@ export default function ProductDetailPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <div className="truncate text-xs font-semibold text-foreground">
-                        {product.organizer.business_name || "Organizer"}
+                        {product.organizer?.business_name || "Organizer"}
                       </div>
-                      {product.organizer.verified && (
+                      {product.organizer?.verified && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src="/Images/verified badge.png"
@@ -398,7 +413,7 @@ export default function ProductDetailPage() {
                       )}
                     </div>
                     <Link
-                      href={`/shop?organizerId=${product.organizer.id}`}
+                      href={`/shop?organizerId=${product.organizer_id}`}
                       className="text-xs text-primary hover:underline"
                     >
                       View storefront →
