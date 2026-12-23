@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useShopCart } from "@/lib/shopCart"
+import { useCartDrawer } from "@/lib/cartDrawer"
 import { cn } from "@/lib/utils"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
@@ -94,8 +95,8 @@ export default function ProductDetailPage() {
   const [activeImage, setActiveImage] = React.useState(0)
   const [qty, setQty] = React.useState(1)
   const [justAdded, setJustAdded] = React.useState(false)
-  const { cart, add } = useShopCart(product?.organizer_id ?? null)
-  const inCart = cart.find(c => c.product_id === product?.id)
+  const { add } = useShopCart(product?.organizer_id ?? null)
+  const { open: openCartDrawer } = useCartDrawer()
 
   React.useEffect(() => {
     if (!id) return
@@ -355,6 +356,7 @@ export default function ProductDetailPage() {
                         })
                         setJustAdded(true)
                         setTimeout(() => setJustAdded(false), 1500)
+                        openCartDrawer()
                       }}
                       className="flex-1 min-w-[10rem]"
                     >
@@ -370,15 +372,6 @@ export default function ProductDetailPage() {
                   <Button disabled className="w-full">
                     Sold out
                   </Button>
-                )}
-
-                {inCart && (
-                  <Link
-                    href={`/shop/cart`}
-                    className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                  >
-                    {inCart.quantity} in cart - view cart →
-                  </Link>
                 )}
               </section>
             )}

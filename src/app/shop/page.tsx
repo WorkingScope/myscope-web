@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { ProductCard, type ShopProductData } from "@/components/shop/product-card"
 import { useCartBadgeCount } from "@/lib/shopCart"
+import { useCartDrawer } from "@/lib/cartDrawer"
 import { cn } from "@/lib/utils"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
@@ -46,6 +47,7 @@ function ShopPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const cartCount = useCartBadgeCount()
+  const { open: openCartDrawer } = useCartDrawer()
   const eventId    = searchParams.get("eventId") || ""
   const orgId      = searchParams.get("organizerId") || ""
   const typeParam  = searchParams.get("productType") || ""
@@ -164,15 +166,20 @@ function ShopPageInner() {
                 className="bg-card/30 pl-9 backdrop-blur-md focus:bg-card/50"
               />
             </div>
-            <Button asChild variant="outline" size="icon" className="relative shrink-0">
-              <Link href="/shop/cart" aria-label="Cart">
-                <ShoppingCart className="h-4 w-4" />
-                {cartCount > 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                    {cartCount > 99 ? "99+" : cartCount}
-                  </span>
-                )}
-              </Link>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="relative shrink-0"
+              aria-label="Cart"
+              onClick={openCartDrawer}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              {cartCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
             </Button>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

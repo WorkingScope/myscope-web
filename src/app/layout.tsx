@@ -6,6 +6,8 @@ import "../styles/globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { ShopCartProvider } from "@/lib/shopCart";
+import { CartDrawerProvider } from "@/lib/cartDrawer";
+import { CartDrawer } from "@/components/shop/cart-drawer";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { SiteChrome } from "@/components/site/site-chrome";
 import { SiteHeader } from "@/components/site/site-header";
@@ -157,6 +159,7 @@ export default function RootLayout({
           <GoogleOAuthProvider clientId={googleClientId}>
             <AuthProvider>
               <ShopCartProvider>
+              <CartDrawerProvider>
               {/* Ambient light-beam background — fixed, behind every
                   visitor-facing page (home, events, shop, etc.). The
                   component itself opts out on organizer/admin/dashboard
@@ -213,6 +216,8 @@ export default function RootLayout({
                   error:   { iconTheme: { primary: "#ef4444", secondary: "#ffffff" } },
                 }}
               />
+              <CartDrawer />
+              </CartDrawerProvider>
               </ShopCartProvider>
             </AuthProvider>
           </GoogleOAuthProvider>
