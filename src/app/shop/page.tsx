@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
+  Calendar,
   Filter,
   Loader,
   Search,
@@ -19,6 +20,16 @@ import { cn } from "@/lib/utils"
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
 type Product = ShopProductData
+
+function ProductGrid({ products }: { products: Product[] }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+      {products.map((p) => (
+        <ProductCard key={p.id} product={p} />
+      ))}
+    </div>
+  )
+}
 
 // Next 16 requires useSearchParams() callers to sit inside a Suspense
 // boundary, otherwise the page bails out of static prerendering and the
@@ -87,6 +98,36 @@ function ShopPageInner() {
     )
   }, [products, search])
 
+  // A deep link into one event or one organizer's storefront (from the
+  // event page's "See all", a product's "View storefront", etc.) is already
+  // a focused view — sectioning by event there would just add a redundant
+  // single header. Only the default browse-everything view groups by event.
+  const isFocusedView = !!(eventId || orgId)
+
+  // Group into: one section per event (event-linked merch), ordered by
+  // soonest start_time so "happening soon" surfaces first, then one
+  // standalone "Shop" section for everything else (shop_product, or a
+  // defensive event_product with no event info attached).
+  const { eventSections, standalone } = React.useMemo(() => {
+    const byEvent = new Map<string, { event: NonNullable<Product["event"]>; products: Product[] }>()
+    const rest: Product[] = []
+    for (const p of visible) {
+      if (p.product_type === "event_product" && p.event) {
+        const group = byEvent.get(p.event.id)
+        if (group) group.products.push(p)
+        else byEvent.set(p.event.id, { event: p.event, products: [p] })
+      } else {
+        rest.push(p)
+      }
+    }
+    const sections = Array.from(byEvent.values()).sort((a, b) => {
+      const at = a.event.start_time ? new Date(a.event.start_time).getTime() : Infinity
+      const bt = b.event.start_time ? new Date(b.event.start_time).getTime() : Infinity
+      return at - bt
+    })
+    return { eventSections: sections, standalone: rest }
+  }, [visible])
+
   // No `bg-background` on <main> — the page stays transparent so the
   // global LightBeamsBackground (mounted in the root layout) shows
   // through. The body already provides the base bg.
@@ -102,7 +143,7 @@ function ShopPageInner() {
             Shop
           </h1>
           <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Merch and gear from MyScope Events. Event specific items and storefronts in one feed.
+            Merch and gear from MyScope Events — event-specific items grouped by event, plus everything else below.
           </p>
         </div>
 
@@ -182,11 +223,47 @@ function ShopPageInner() {
             <ShoppingBag className="mx-auto h-10 w-10 text-muted-foreground" />
             <h2 className="mt-3 text-lg font-semibold text-foreground">No products yet</h2>
           </div>
+        ) : isFocusedView ? (
+          <ProductGrid products={visible} />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((p) => (
-              <ProductCard key={p.id} product={p} />
+          <div className="space-y-10">
+            {eventSections.map(({ event, products: eventProducts }) => (
+              <section key={event.id}>
+                <Link
+                  href={`/events/${event.id}`}
+                  className="group mb-3 flex items-center gap-3 sm:mb-4"
+                >
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-border/60">
+                    {event.banner_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={event.banner_url} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <Calendar className="h-full w-full p-2.5 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Event merch
+                    </div>
+                    <h2 className="truncate text-base font-bold tracking-tight text-foreground group-hover:text-primary sm:text-lg">
+                      {event.title}
+                    </h2>
+                  </div>
+                </Link>
+                <ProductGrid products={eventProducts} />
+              </section>
             ))}
+
+            {standalone.length > 0 && (
+              <section>
+                {eventSections.length > 0 && (
+                  <h2 className="mb-3 text-base font-bold tracking-tight text-foreground sm:mb-4 sm:text-lg">
+                    Shop
+                  </h2>
+                )}
+                <ProductGrid products={standalone} />
+              </section>
+            )}
           </div>
         )}
       </div>
