@@ -7,10 +7,12 @@ import {
   ArrowRight,
   ImageIcon,
   Loader,
+  QrCode,
   Receipt,
 } from "lucide-react"
 import { useOrganizerGuard } from "@/hooks/useOrganizerGuard"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
@@ -105,11 +107,19 @@ export default function OrganizerOrdersByProductPage() {
         Back to shop
       </Link>
 
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Orders</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pick a product to see its orders and current revenue.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Orders</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pick a product to see its orders and current revenue.
+          </p>
+        </div>
+        <Button asChild variant="outline" className="shrink-0">
+          <Link href="/organizer/shop/orders/scan" className="inline-flex items-center gap-2">
+            <QrCode className="h-4 w-4" />
+            Scan pickup
+          </Link>
+        </Button>
       </header>
 
       {error && (
