@@ -380,27 +380,37 @@ export default function ProductDetailPage() {
                     {inCart.quantity} in cart - view cart →
                   </Link>
                 )}
+              </section>
+            )}
 
-                {/* Organizer brand strip — purely decorative/informational,
-                    degrades to a generic placeholder when the brand profile
-                    enrichment is missing rather than being required for the
-                    section (and the Buy flow above it) to render at all. */}
-                <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+            {/* Sold by — its own card, same visual weight as "Available via"
+                and "About this item" above, rather than a cramped footer
+                strip inside the Buy card. Degrades to a generic placeholder
+                when the brand profile enrichment is missing (dangling
+                organizer_id with no organizer_profiles row) instead of
+                hiding — see the Buy section's own comment on organizer_id
+                vs organizer for why that distinction matters. */}
+            {product.organizer_id && (
+              <section className="rounded-xl border border-border bg-card p-4">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Sold by
+                </h2>
+                <div className="mt-3 flex items-center gap-3">
                   {product.organizer?.profile_image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={product.organizer.profile_image_url}
                       alt=""
-                      className="h-10 w-10 shrink-0 rounded-full object-cover"
+                      className="h-14 w-14 shrink-0 rounded-full object-cover ring-1 ring-border"
                     />
                   ) : (
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted">
-                      <Store className="h-4 w-4 text-muted-foreground" />
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted ring-1 ring-border">
+                      <Store className="h-6 w-6 text-muted-foreground" />
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <div className="truncate text-xs font-semibold text-foreground">
+                      <div className="truncate text-base font-semibold text-foreground">
                         {product.organizer?.business_name || "Organizer"}
                       </div>
                       {product.organizer?.verified && (
@@ -408,13 +418,13 @@ export default function ProductDetailPage() {
                         <img
                           src="/Images/verified badge.png"
                           alt="Verified"
-                          className="h-3.5 w-3.5 shrink-0"
+                          className="h-4 w-4 shrink-0"
                         />
                       )}
                     </div>
                     <Link
                       href={`/shop?organizerId=${product.organizer_id}`}
-                      className="text-xs text-primary hover:underline"
+                      className="text-sm text-primary hover:underline"
                     >
                       View storefront →
                     </Link>
