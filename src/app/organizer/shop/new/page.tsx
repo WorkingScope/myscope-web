@@ -19,18 +19,10 @@ export default function NewProductPage() {
     setSubmitting(true)
     setError("")
     try {
-      if (values.product_type === "event_product" && !values.event_id) {
-        setError("Pick an event for this product or switch to a shop product.")
-        return
-      }
-
-      const needsPickup =
-        values.product_type === "shop_product" &&
-        (values.fulfillment === "pickup" || values.fulfillment === "both")
+      const needsPickup = values.fulfillment === "pickup" || values.fulfillment === "both"
 
       const payload: Record<string, unknown> = {
-        product_type:        values.product_type,
-        event_id:            values.product_type === "event_product" ? values.event_id : undefined,
+        product_type:        "shop_product",
         title:               values.title,
         description:         values.description || null,
         category:            values.category || null,
@@ -40,7 +32,7 @@ export default function NewProductPage() {
         pickup_location:     needsPickup ? (values.pickup_location || null) : null,
         pickup_location_url: needsPickup ? (values.pickup_location_url || null) : null,
         images:              values.images,
-        is_age_restricted:   values.product_type === "event_product" ? values.is_age_restricted : false,
+        is_age_restricted:   false,
       }
 
       const res = await fetch(`${API_URL}/api/organizer/shop`, {
@@ -76,10 +68,13 @@ export default function NewProductPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">New product</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Save it as a draft first. Once you&apos;ve added images and stock, submit it for admin review - it goes live after approval.
+          Selling merch for a specific event? Add it from that event&apos;s Merch tab instead.
         </p>
       </div>
 
       <ProductForm
+        lockType
+        initial={{ product_type: "shop_product", event_id: null }}
         submitLabel="Save draft"
         onSubmit={handleSubmit}
         submitting={submitting}

@@ -11,6 +11,7 @@ import {
   Mail,
   QrCode,
   Send,
+  ShoppingBag,
   Tag,
   Ticket,
   Users as UsersIcon,
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils"
 export type EventManageTab =
   | "overview"
   | "tickets"
+  | "merch"
   | "attendees"
   | "checkin"
   | "scanners"
@@ -31,6 +33,7 @@ export type EventManageTab =
 export const EVENT_MANAGE_TABS: Array<{ value: EventManageTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { value: "overview",  label: "Overview",   icon: BarChart2 },
   { value: "tickets",   label: "Tickets",    icon: Ticket },
+  { value: "merch",     label: "Merch",      icon: ShoppingBag },
   { value: "attendees", label: "Attendees",  icon: UsersIcon },
   { value: "checkin",   label: "Check-in",   icon: ClipboardList },
   { value: "scanners",  label: "Scanners",   icon: QrCode },
@@ -40,10 +43,10 @@ export const EVENT_MANAGE_TABS: Array<{ value: EventManageTab; label: string; ic
   { value: "invite",    label: "Invite",     icon: Send },
 ]
 
-// Sidebar grouping — same 9 tabs, just organized into labeled sections.
+// Sidebar grouping — same 10 tabs, just organized into labeled sections.
 export const EVENT_MANAGE_TAB_GROUPS: Array<{ label: string; values: EventManageTab[] }> = [
   { label: "Overview", values: ["overview"] },
-  { label: "Sales", values: ["tickets", "promo", "invite"] },
+  { label: "Sales", values: ["tickets", "merch", "promo", "invite"] },
   { label: "Guests", values: ["attendees", "checkin", "scanners", "waitlist"] },
   { label: "Marketing", values: ["comms"] },
 ]

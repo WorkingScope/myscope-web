@@ -109,7 +109,9 @@ export default function OrganizerShopPage() {
     try {
       setLoading(true)
       setError("")
-      const res = await fetch(`${API_URL}/api/organizer/shop`, { credentials: "include" })
+      // Standalone-shop list only — event-linked merch now lives exclusively
+      // under its event's own Merch tab (/organizer/events/[id]?tab=merch).
+      const res = await fetch(`${API_URL}/api/organizer/shop?productType=shop_product`, { credentials: "include" })
       const data = await res.json()
       if (data?.success) {
         setProducts(data.data?.products ?? [])
@@ -234,7 +236,8 @@ export default function OrganizerShopPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Shop</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sell event merch and organizer-wide products. New listings are reviewed by an admin before they go live.
+            Your organizer-wide storefront. New listings are reviewed by an admin before they go live. Selling merch
+            for a specific event? Manage it from that event&apos;s Merch tab instead.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -304,7 +307,6 @@ export default function OrganizerShopPage() {
             <thead className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Product</th>
-                <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Price</th>
                 <th className="px-4 py-3">Stock</th>
                 <th className="px-4 py-3">Status</th>
@@ -340,9 +342,6 @@ export default function OrganizerShopPage() {
                           )}
                         </div>
                       </Link>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {p.product_type === "event_product" ? "Event" : "Shop"}
                     </td>
                     <td className="px-4 py-3 text-foreground">
                       {formatMoney(p.price, p.currency)}

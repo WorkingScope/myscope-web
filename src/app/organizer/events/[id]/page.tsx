@@ -16,14 +16,17 @@ import {
   ClipboardList,
   Loader,
   Copy,
+  ImageIcon,
   Mail,
   MapPin,
   Minus,
+  Package,
   Percent,
   Plus,
   QrCode,
   RefreshCw,
   Send,
+  ShoppingBag,
   Tag,
   Ticket,
   Trash2,
@@ -149,6 +152,7 @@ interface CheckinStatus {
 type Tab =
   | "overview"
   | "tickets"
+  | "merch"
   | "attendees"
   | "checkin"
   | "scanners"
@@ -160,6 +164,7 @@ type Tab =
 const TABS: Array<{ value: Tab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { value: "overview",  label: "Overview",   icon: BarChart2 },
   { value: "tickets",   label: "Tickets",    icon: Ticket },
+  { value: "merch",     label: "Merch",      icon: ShoppingBag },
   { value: "attendees", label: "Attendees",  icon: UsersIcon },
   { value: "checkin",   label: "Check-in",   icon: ClipboardList },
   { value: "scanners",  label: "Scanners",   icon: QrCode },
@@ -403,6 +408,7 @@ function OrganizerEventControlPageInner() {
       <div>
         {tab === "overview"  && <OverviewTab  eventId={eventId!} />}
         {tab === "tickets"   && <TicketsTab   tickets={tickets} />}
+        {tab === "merch"     && <MerchTab     eventId={eventId!} eventTitle={event.title} />}
         {tab === "attendees" && <AttendeesTab eventId={eventId!} />}
         {tab === "checkin"   && <CheckinTab   eventId={eventId!} />}
         {tab === "scanners"  && <ScannersTab  eventId={eventId!} />}
@@ -627,6 +633,143 @@ function BigStat({
         </span>
       </div>
       {hint && <p className="mt-2 truncate text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  )
+}
+
+// ===========================================================================
+// Merch — this event's shop products (product_type: 'event_product'). Status
+// transitions (publish/unpublish/sold-out/archive/delete) live on the shop
+// edit page (/organizer/shop/[id]) rather than being duplicated here — this
+// tab is a scoped-to-this-event summary + entry point, not a second copy of
+// the full product-management UI.
+// ===========================================================================
+
+interface MerchProductRow {
+  id: string
+  title: string
+  price: number | string
+  currency: string
+  stock_quantity: number
+  status: "draft" | "pending_review" | "published" | "sold_out" | "rejected" | "archived"
+  images: string[]
+  category: string | null
+}
+
+const MERCH_STATUS_META: Record<
+  MerchProductRow["status"],
+  { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }
+> = {
+  draft:          { label: "Draft",     variant: "outline" },
+  pending_review: { label: "In review", variant: "warning" },
+  published:      { label: "Live",      variant: "success" },
+  sold_out:       { label: "Sold out",  variant: "warning" },
+  rejected:       { label: "Rejected",  variant: "destructive" },
+  archived:       { label: "Archived",  variant: "destructive" },
+}
+
+function MerchTab({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
+  const [products, setProducts] = React.useState<MerchProductRow[] | null>(null)
+  const [error, setError] = React.useState("")
+
+  const fetchProducts = React.useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/organizer/shop?eventId=${eventId}`, { credentials: "include" })
+      const data = await res.json()
+      if (data?.success) {
+        setProducts(data.data?.products ?? [])
+      } else {
+        setError(data?.message || "Couldn't load merch.")
+      }
+    } catch {
+      setError("Network error loading merch.")
+    }
+  }, [eventId])
+
+  React.useEffect(() => { fetchProducts() }, [fetchProducts])
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Merch tied to {eventTitle} — shows in the event page's &quot;More from this event&quot; section and under
+          its own listing on the public Shop page.
+        </p>
+        <Button asChild size="sm" className="shrink-0">
+          <Link href={`/organizer/events/${eventId}/merch/new`}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            Add merch
+          </Link>
+        </Button>
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {error}
+        </div>
+      )}
+
+      {products === null ? (
+        <CardSkeleton />
+      ) : products.length === 0 ? (
+        <EmptyHint icon={ShoppingBag} text="No merch yet for this event. Add a product to sell it alongside tickets." />
+      ) : (
+        <div className="rounded-2xl bg-card shadow-sm dark:ring-1 dark:ring-white/10">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>Stock</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {products.map((p) => {
+                const cover = Array.isArray(p.images) && p.images[0]
+                const meta = MERCH_STATUS_META[p.status]
+                return (
+                  <TableRow key={p.id}>
+                    <TableCell>
+                      <Link href={`/organizer/shop/${p.id}`} className="group flex items-center gap-3">
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+                          {cover ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={cover} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            <ImageIcon className="h-full w-full p-2.5 text-muted-foreground" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-foreground group-hover:text-primary">
+                            {p.title}
+                          </div>
+                          {p.category && (
+                            <div className="text-xs text-muted-foreground">{p.category}</div>
+                          )}
+                        </div>
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-sm text-foreground">
+                      {p.currency} {Number(p.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Package className="h-3.5 w-3.5" />
+                        {p.stock_quantity}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant={meta.variant}>{meta.label}</Badge>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   )
 }
