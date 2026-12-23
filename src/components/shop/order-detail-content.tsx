@@ -74,6 +74,10 @@ export interface OrderDetail {
   cancelled_at: string | null
   fulfilled_at: string | null
   created_at: string
+  // Pickup orders only — generated the moment payment confirms (same timing
+  // as event tickets). Null for shipping orders, which have no physical
+  // handoff point to scan at.
+  qr_image_url: string | null
 }
 
 export const STATUS_META: Record<OrderStatus, { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }> = {
@@ -239,6 +243,27 @@ export function OrderMainDetails({ order, items }: { order: OrderDetail; items: 
               <p className="mt-2 text-xs text-muted-foreground">Notes: {order.shipping_address.notes}</p>
             )}
           </div>
+        </section>
+      )}
+      {order.fulfillment_type === "pickup" &&
+       order.status === "Confirmed" &&
+       order.qr_image_url &&
+       order.fulfillment_status !== "picked_up" &&
+       order.fulfillment_status !== "returned" && (
+        <section className="rounded-xl border border-border bg-card p-5 text-center">
+          <h2 className="flex items-center justify-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <Package className="h-4 w-4" />
+            Show this at pickup
+          </h2>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={order.qr_image_url}
+            alt="Pickup QR code"
+            className="mx-auto mt-3 h-48 w-48 rounded-lg bg-white p-2"
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
+            The organizer scans this to confirm your pickup.
+          </p>
         </section>
       )}
       {order.fulfillment_type === "pickup" && order.pickup_note && (
@@ -468,6 +493,27 @@ export function OrderInlineDetail({
               <p className="mt-2 text-xs text-muted-foreground">Notes: {order.shipping_address.notes}</p>
             )}
           </div>
+        </div>
+      )}
+      {order.fulfillment_type === "pickup" &&
+       order.status === "Confirmed" &&
+       order.qr_image_url &&
+       order.fulfillment_status !== "picked_up" &&
+       order.fulfillment_status !== "returned" && (
+        <div className="p-5 text-center">
+          <h2 className="flex items-center justify-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <Package className="h-4 w-4" />
+            Show this at pickup
+          </h2>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={order.qr_image_url}
+            alt="Pickup QR code"
+            className="mx-auto mt-3 h-40 w-40 rounded-lg bg-white p-2"
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
+            The organizer scans this to confirm your pickup.
+          </p>
         </div>
       )}
       {order.fulfillment_type === "pickup" && order.pickup_note && (
