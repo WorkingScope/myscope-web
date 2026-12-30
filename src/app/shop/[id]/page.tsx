@@ -64,6 +64,10 @@ interface Product {
   // (fee-enabled) to match the DB column's default and the event-ticket
   // behavior — see myscope-api services/platformFees.js.
   convenience_fee_enabled?: boolean
+  // Admin-controlled per-product convenience-fee PERCENTAGE override
+  // (fraction, e.g. 0.035 = 3.5%). null/absent = use the platform-wide
+  // default — see myscope-api services/platformFees.js computeConvenienceFee.
+  convenience_fee_pct?: number | null
   // Admin-controlled per-product toggle for the Koko BNPL payment option, on
   // top of the global NEXT_PUBLIC_KOKO_ENABLED flag. Same absent-means-true
   // default as above.
@@ -352,6 +356,7 @@ export default function ProductDetailPage() {
                           quantity:     qty,
                           fulfillment:  product.fulfillment,
                           convenience_fee_enabled: product.convenience_fee_enabled !== false,
+                          convenience_fee_pct: product.convenience_fee_pct ?? null,
                           koko_enabled: product.koko_enabled !== false,
                         })
                         setJustAdded(true)

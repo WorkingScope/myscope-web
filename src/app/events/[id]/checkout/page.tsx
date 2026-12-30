@@ -83,6 +83,10 @@ interface EventDetail {
  // Admin-controlled per-event convenience-fee PERCENTAGE override (fraction,
  // e.g. 0.035 = 3.5%). null/absent = use the platform-wide default.
  convenience_fee_pct?: number | null
+ // Admin-only toggle (PATCH /api/admin/events/:id/convenience-fee) — waives
+ // the convenience fee entirely for this event when false. Absent on
+ // pre-migration rows; only treat === false as "off" (default is on).
+ convenience_fee_enabled?: boolean | null
  // Admin-only toggle (PATCH /api/admin/events/:id/addons) — whether food/
  // liquor/merch add-ons are offered at checkout for this event. Absent on
  // pre-migration rows; only treat === true as "on".
@@ -345,11 +349,14 @@ function CheckoutPageInner() {
   }
  }, [])
 
- // Admin per-event override (see PATCH /admin/events/:id/convenience-fee-pct)
- // takes priority over the platform-wide default fetched above — same rule
- // the backend applies at booking-create time (services/platformFees.js), so
- // this preview never disagrees with what's actually charged.
- const effectiveFeePct = event?.convenience_fee_pct != null
+ // Admin per-event override (see PATCH /admin/events/:id/convenience-fee-pct
+ // and .../convenience-fee) takes priority over the platform-wide default
+ // fetched above — same rule the backend applies at booking-create time
+ // (services/platformFees.js computeConvenienceFee), so this preview never
+ // disagrees with what's actually charged.
+ const effectiveFeePct = event?.convenience_fee_enabled === false
+  ? 0
+  : event?.convenience_fee_pct != null
   ? Number(event.convenience_fee_pct)
   : convenienceFeePct
 
@@ -515,11 +522,11 @@ function CheckoutPageInner() {
  // Add-ons are never discounted by a ticket offer/promo — folded in after,
  // mirroring the server's computation in routes/checkout.js.
  const subtotalAfterDiscount = Math.max(0, subtotalAfterOffer - promoDiscount) + addonSubtotal
- // Convenience fee is added on top of the (post-discount) subtotal. The %
- // comes from /api/settings/fees so an admin rate change propagates without
- // a deploy. Default to 2% so the UI never renders a zero fee if the public
- // settings call hasn't returned yet — the backend is authoritative anyway.
- const convenienceFee = +(subtotalAfterDiscount * convenienceFeePct).toFixed(2)
+ // Convenience fee is added on top of the (post-discount) subtotal. Uses
+ // effectiveFeePct (platform default from /api/settings/fees, overridden by
+ // this event's own pct/enabled flag when set) — NOT the raw
+ // convenienceFeePct state, which ignores both per-event overrides.
+ const convenienceFee = +(subtotalAfterDiscount * effectiveFeePct).toFixed(2)
  // Koko re-prices the order: paying with Koko drops the 2% convenience fee and
  // adds a 20% surcharge on the subtotal instead (kept in sync with the
  // backend's KOKO_SURCHARGE_PCT / computeKokoAmounts). The buyer's total is
@@ -1352,7 +1359,7 @@ function CheckoutPageInner() {
               Koko 1st installment below instead. */}
           {step === 1 && !isKoko && (
            <SummaryRow
-            label={`Convenience Fee (${(convenienceFeePct * 100).toFixed(convenienceFeePct * 100 % 1 === 0 ? 0 : 1)}%)`}
+            label={`Convenience Fee (${(effectiveFeePct * 100).toFixed(effectiveFeePct * 100 % 1 === 0 ? 0 : 1)}%)`}
             value={`+ ${formatLkr(convenienceFee)}`}
            />
           )}

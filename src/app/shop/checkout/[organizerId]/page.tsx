@@ -159,30 +159,41 @@ export default function CheckoutPage() {
 
   const discountAmount = React.useMemo(() => promo?.amount ?? 0, [promo])
 
-  // Convenience fee — mirrors the mixed-cart math in
-  // myscope-api routes/shopCheckout.js exactly: only fee-enabled line items
-  // contribute to the fee base, and the discount is attributed to the
-  // fee-eligible portion the same way it was actually applied (product-
-  // scoped promo hits one line; storefront-wide promo prorates across the
-  // whole cart). This is a display estimate — the server recomputes and is
-  // authoritative for what's actually charged.
-  const feeEligibleSubtotal = React.useMemo(
-    () => cart
-      .filter((c) => c.convenience_fee_enabled !== false)
-      .reduce((sum, c) => sum + c.unit_price * c.quantity, 0),
-    [cart],
-  )
-  const feeEligibleDiscount = React.useMemo(() => {
-    if (discountAmount <= 0) return 0
-    if (promo?.product_id) {
-      const line = cart.find((c) => c.product_id === promo.product_id)
-      return line && line.convenience_fee_enabled !== false ? discountAmount : 0
+  // Convenience fee — computed PER LINE, mirroring myscope-api
+  // routes/shopCheckout.js exactly: each line only contributes if its own
+  // convenience_fee_enabled flag allows it, using ITS OWN pct override
+  // (falling back to the platform default) rather than one flat rate for
+  // the whole cart. Discount attribution per line mirrors how it was
+  // actually applied (product-scoped promo hits one line; storefront-wide
+  // promo prorates by each line's share of the full cart subtotal). This is
+  // a display estimate — the server recomputes and is authoritative for
+  // what's actually charged.
+  const { convenienceFee, convenienceFeeDisplayPct } = React.useMemo(() => {
+    let fee = 0
+    let feeBaseTotal = 0
+    for (const c of cart) {
+      if (c.convenience_fee_enabled === false) continue
+      const lineTotal = c.unit_price * c.quantity
+      let lineDiscount = 0
+      if (discountAmount > 0) {
+        if (promo?.product_id) {
+          lineDiscount = c.product_id === promo.product_id ? discountAmount : 0
+        } else if (subtotal > 0) {
+          lineDiscount = +(discountAmount * (lineTotal / subtotal)).toFixed(2)
+        }
+      }
+      const lineFeeBase = Math.max(0, lineTotal - lineDiscount)
+      const pct = c.convenience_fee_pct ?? convenienceFeePct
+      fee += lineFeeBase * pct
+      feeBaseTotal += lineFeeBase
     }
-    if (subtotal <= 0) return 0
-    return +(discountAmount * (feeEligibleSubtotal / subtotal)).toFixed(2)
-  }, [cart, discountAmount, feeEligibleSubtotal, promo, subtotal])
-  const feeBase = Math.max(0, feeEligibleSubtotal - feeEligibleDiscount)
-  const convenienceFee = +(feeBase * convenienceFeePct).toFixed(2)
+    return {
+      convenienceFee: +fee.toFixed(2),
+      // Blended rate for the summary label — exact when every fee-eligible
+      // line shares one rate (the common case), an honest average otherwise.
+      convenienceFeeDisplayPct: feeBaseTotal > 0 ? fee / feeBaseTotal : convenienceFeePct,
+    }
+  }, [cart, discountAmount, promo, subtotal, convenienceFeePct])
 
   const subtotalAfterDiscount = Math.max(0, subtotal - discountAmount)
 
@@ -472,7 +483,7 @@ export default function CheckoutPage() {
                     installment below instead. */}
                 {!isKoko && convenienceFee > 0 && (
                   <Row
-                    label={`Convenience Fee (${(convenienceFeePct * 100).toFixed(convenienceFeePct * 100 % 1 === 0 ? 0 : 1)}%)`}
+                    label={`Convenience Fee (${(convenienceFeeDisplayPct * 100).toFixed(convenienceFeeDisplayPct * 100 % 1 === 0 ? 0 : 1)}%)`}
                     value={`+ ${formatMoney(convenienceFee, currency)}`}
                   />
                 )}

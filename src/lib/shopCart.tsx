@@ -33,6 +33,10 @@ export interface CartItem {
   // so a stale snapshot here (admin flips it after the item was added) never
   // affects what's actually charged, only the pre-payment preview.
   convenience_fee_enabled: boolean
+  // Snapshot of the admin-controlled per-product fee PERCENTAGE override at
+  // add-time (fraction, e.g. 0.035 = 3.5%; null = platform-wide default).
+  // Same staleness caveat as convenience_fee_enabled above.
+  convenience_fee_pct?: number | null
   // Snapshot of the admin-controlled Koko (BNPL) toggle at add-time, same
   // caveats as convenience_fee_enabled above — UI-only, server re-reads the
   // live flag (across ALL items) at Koko payment-initialize time.
