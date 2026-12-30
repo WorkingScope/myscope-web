@@ -155,6 +155,9 @@ export function ProductForm({
       ...prev,
       kind,
       variants: kind === "merch" ? (prev.variants.length ? prev.variants : [emptyVariant()]) : [],
+      // Liquor/alcohol isn't a merch concept — don't let a stale checked
+      // value silently submit once the field's hidden.
+      is_age_restricted: kind === "merch" ? false : prev.is_age_restricted,
     }))
   }
 
@@ -368,7 +371,9 @@ export function ProductForm({
           )}
         </div>
 
-        {values.product_type === "event_product" && (
+        {/* Liquor/alcohol only makes sense for a single-SKU 'product' — merch
+            (apparel) has no such concept. */}
+        {values.product_type === "event_product" && values.kind === "product" && (
           <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-transparent px-3 py-2.5">
             <input
               type="checkbox"
