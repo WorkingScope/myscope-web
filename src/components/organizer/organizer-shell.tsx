@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import {
   Banknote,
   ChevronRight,
@@ -24,8 +24,20 @@ const MENU = [
   { href: "/organizer/profile", label: "Profile", icon: UserCircle },
 ]
 
+// Suspense wrapper — useSearchParams() bails Next prerender otherwise. The
+// fallback is invisible in practice: this hook never actually suspends on
+// the client, the boundary only exists to satisfy the build-time check.
 export function OrganizerShell({ children }: { children: React.ReactNode }) {
+  return (
+    <React.Suspense fallback={null}>
+      <OrganizerShellInner>{children}</OrganizerShellInner>
+    </React.Suspense>
+  )
+}
+
+function OrganizerShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [mobileOpen, setMobileOpen] = React.useState(false)
 
   React.useEffect(() => {
@@ -41,7 +53,14 @@ export function OrganizerShell({ children }: { children: React.ReactNode }) {
   // sidebar for the management tabs — showing this outer Workspace sidebar
   // there too would mean two competing rails. Scoped to exactly those
   // routes (not the /events list or /events/new).
-  const isEventManagePage = /^\/organizer\/events\/[^/]+(\/edit|\/merch\/new)?$/.test(pathname ?? "")
+  //
+  // The standalone product edit page (/organizer/shop/<id>) is shared by
+  // BOTH standalone shop products and event-linked ones — when opened via
+  // an event's Shop tab link (?fromEvent=<id>), it renders its own
+  // EventManageSidebar too, so this outer shell steps aside the same way.
+  const isEventManagePage =
+    /^\/organizer\/events\/[^/]+(\/edit|\/merch\/new)?$/.test(pathname ?? "") ||
+    (/^\/organizer\/shop\/[^/]+$/.test(pathname ?? "") && !!searchParams.get("fromEvent"))
 
   // The event-manage page owns a full-bleed, edge-to-edge sidebar (not a
   // floating card inside the padded/max-width shell like every other

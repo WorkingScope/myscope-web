@@ -498,16 +498,18 @@ export default function CheckoutPage() {
               </div>
 
               {/* Koko: show ONLY the first installment (with logo) — no
-                  surcharge line, no Total. */}
+                  surcharge line, no Total. Stacked (label above amount)
+                  instead of side-by-side so a wide formatted amount never
+                  wraps awkwardly next to the label. */}
               {isKoko && (
-                <div className="border-t border-border pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/Images/koko.png" alt="KOKO" className="h-5 w-auto object-contain" />
-                      <span className="text-sm text-muted-foreground">1st installment</span>
-                    </div>
-                    <span className="text-2xl font-bold text-foreground">{formatMoney(total / 3, currency)}</span>
+                <div className="rounded-xl border border-border bg-muted/40 p-3">
+                  <div className="flex items-center gap-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/Images/koko.png" alt="KOKO" className="h-4 w-auto object-contain" />
+                    <span className="text-xs text-muted-foreground">1st of 3 installments</span>
+                  </div>
+                  <div className="mt-1 whitespace-nowrap text-2xl font-bold text-foreground">
+                    {formatMoney(total / 3, currency)}
                   </div>
                 </div>
               )}

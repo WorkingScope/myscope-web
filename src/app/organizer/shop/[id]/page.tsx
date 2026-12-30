@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import toast from "react-hot-toast"
 import {
   AlertCircle,
@@ -12,12 +12,10 @@ import {
   Clock,
   Eye,
   EyeOff,
-  ExternalLink,
   Loader,
   Loader2,
   Package,
   Receipt,
-  Send,
   Trash2,
 } from "lucide-react"
 import { useOrganizerGuard } from "@/hooks/useOrganizerGuard"
@@ -34,6 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { ProductForm, type ProductFormValues, type VariantFormValues } from "@/components/organizer/product-form"
+import { EventManageSidebar } from "@/components/organizer/event-manage-sidebar"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
@@ -84,9 +83,24 @@ const STATUS_META: Record<
   archived:       { label: "Archived",  variant: "destructive" },
 }
 
+// Suspense wrapper — useSearchParams() (for ?fromEvent=) bails Next prerender otherwise.
 export default function EditProductPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <EditProductPageInner />
+    </React.Suspense>
+  )
+}
+
+function EditProductPageInner() {
   const router = useRouter()
   const params = useParams()
+  const searchParams = useSearchParams()
+  // Set when this page was opened from an event's Shop tab (see
+  // organizer/events/[id]/page.tsx's MerchTab) — this edit page is shared
+  // between standalone shop products and event-linked ones, so it needs to
+  // know which context it's in to show the right sidebar and "back" link.
+  const fromEvent = searchParams.get("fromEvent")
   const id = typeof params?.id === "string" ? params.id : Array.isArray(params?.id) ? params!.id[0] : ""
   const { user, loading: authLoading } = useOrganizerGuard(`/organizer/shop/${id}`)
   const [product, setProduct]     = React.useState<Product | null>(null)
@@ -165,7 +179,15 @@ export default function EditProductPage() {
     }
   }
 
+  // Single combined flow: a draft or rejected item isn't live yet, so saving
+  // it ALSO submits it for admin review in the same click — no separate
+  // "Submit for review" button that (previously) fired without saving
+  // pending field edits first. Anything already past its first review
+  // (published/sold_out/pending_review) just saves — the server already
+  // re-opens review automatically when a core field or variant changes
+  // (see routes/organizerShop.js coreFieldsChanged / reReviewPatch).
   const handleSave = async (values: ProductFormValues) => {
+    if (!product) return
     setSubmitting(true)
     setError("")
     try {
@@ -198,13 +220,29 @@ export default function EditProductPage() {
         body: JSON.stringify(payload),
       })
       const data = await res.json()
-      if (data?.success) {
-        setProduct(data.data?.product)
-        setSavedAt(Date.now())
-        await fetchProduct() // refresh variants (rollup + any id assigned to new rows)
-      } else {
+      if (!data?.success) {
         setError(data?.message || "Couldn't save.")
+        return
       }
+
+      const needsSubmit = ["draft", "rejected"].includes(product.status)
+      if (needsSubmit) {
+        const submitRes = await fetch(`${API_URL}/api/organizer/shop/${id}/submit`, {
+          method: "POST",
+          credentials: "include",
+        })
+        const submitData = await submitRes.json()
+        if (submitData?.success) {
+          toast.success(submitData?.message || "Submitted for review.")
+        } else {
+          // Saved fine, but couldn't submit yet (e.g. still missing an
+          // image) — surface why instead of silently staying a draft.
+          toast.error(submitData?.message || "Saved, but couldn't submit for review.")
+        }
+      }
+
+      setSavedAt(Date.now())
+      await fetchProduct() // refresh product + variants (rollup, new ids, status)
     } catch {
       setError("Network error.")
     } finally {
@@ -283,13 +321,15 @@ export default function EditProductPage() {
     )
   }
 
+  const backHref = fromEvent ? `/organizer/events/${fromEvent}?tab=merch` : "/organizer/shop"
+
   if (!product) {
     return (
       <div className={`${CARD} p-6 text-sm text-muted-foreground`}>
         {error || "Product not found."}
         <div className="mt-3">
           <Button asChild variant="outline" size="sm">
-            <Link href="/organizer/shop">Back to shop</Link>
+            <Link href={backHref}>Back to shop</Link>
           </Button>
         </div>
       </div>
@@ -321,10 +361,10 @@ export default function EditProductPage() {
 
   const meta = STATUS_META[product.status]
 
-  return (
+  const content = (
     <div className="space-y-6">
       <Link
-        href="/organizer/shop"
+        href={backHref}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
@@ -346,17 +386,6 @@ export default function EditProductPage() {
               Orders
             </Link>
           </Button>
-          {product.status === "published" && (
-            <Button asChild variant="outline" size="sm">
-              <Link
-                href={`/shop/${product.id}`}
-                target="_blank"
-                className="inline-flex items-center gap-1"
-              >
-                View public <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          )}
         </div>
       </header>
 
@@ -391,31 +420,27 @@ export default function EditProductPage() {
         initial={initial}
         lockType
         lockKind
-        submitLabel="Save changes"
+        submitLabel={
+          product.status === "draft" && product.approved_at
+            ? "Save changes"
+            : ["draft", "rejected"].includes(product.status)
+            ? "Save & submit for review"
+            : "Save changes"
+        }
         onSubmit={handleSave}
         submitting={submitting}
         error={error}
         savedAt={savedAt}
         actions={
           <>
-            {/* Draft: relist instantly if already approved, else submit to review. */}
-            {product.status === "draft" && (
-              product.approved_at ? (
-                <Button size="sm" type="button" disabled={acting} onClick={() => runAction("publish")}>
-                  <Eye className="mr-1 h-4 w-4" />
-                  Relist
-                </Button>
-              ) : (
-                <Button size="sm" type="button" disabled={acting} onClick={() => runAction("submit")}>
-                  <Send className="mr-1 h-4 w-4" />
-                  Submit for review
-                </Button>
-              )
-            )}
-            {product.status === "rejected" && (
-              <Button size="sm" type="button" disabled={acting} onClick={() => runAction("submit")}>
-                <Send className="mr-1 h-4 w-4" />
-                Resubmit for review
+            {/* Draft: relist instantly if already approved (no re-review
+                needed — nothing material changed since it last passed).
+                Not-yet-approved draft/rejected items submit via the single
+                Save button above instead of a separate action. */}
+            {product.status === "draft" && product.approved_at && (
+              <Button size="sm" type="button" disabled={acting} onClick={() => runAction("publish")}>
+                <Eye className="mr-1 h-4 w-4" />
+                Relist
               </Button>
             )}
             {product.status === "published" && (
@@ -489,4 +514,24 @@ export default function EditProductPage() {
       </AlertDialog>
     </div>
   )
+
+  // Opened from an event's Shop tab — show the same EventManageSidebar shell
+  // as the rest of that event's management pages instead of the generic
+  // top-level organizer Workspace sidebar (two sidebars would otherwise
+  // render side by side; see organizer-shell.tsx's isEventManagePage check).
+  if (fromEvent) {
+    return (
+      <div className="flex">
+        <EventManageSidebar
+          mode="manage"
+          eventId={fromEvent}
+          activeTab="merch"
+          onTabChange={(tab) => router.push(`/organizer/events/${fromEvent}?tab=${tab}`)}
+        />
+        <div className="min-w-0 flex-1 p-4 sm:p-6">{content}</div>
+      </div>
+    )
+  }
+
+  return content
 }

@@ -105,7 +105,9 @@ export default function OrganizerOrdersPage() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
   const [search, setSearch] = React.useState("")
-  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all")
+  // Default to paid-only — unpaid/cancelled carts aren't real orders to
+  // fulfil; "All" (and the other statuses) stay one click away.
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("Confirmed")
   const [fulfillmentFilter, setFulfillmentFilter] = React.useState<FulfillmentFilter>("all")
 
   const fetchOrders = React.useCallback(async () => {

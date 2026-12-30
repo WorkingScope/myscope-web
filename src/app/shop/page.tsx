@@ -144,9 +144,6 @@ function ShopPageInner() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Shop
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Merch and gear from MyScope Events, event-specific items grouped by event, plus everything else below.
-          </p>
         </div>
 
         {/* Filter row — translucent card tone + backdrop-blur on the
@@ -162,7 +159,7 @@ function ShopPageInner() {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search products, organizers, events..."
+                placeholder="Search"
                 className="bg-card/30 pl-9 backdrop-blur-md focus:bg-card/50"
               />
             </div>

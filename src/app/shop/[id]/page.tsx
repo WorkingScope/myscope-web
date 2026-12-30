@@ -156,7 +156,7 @@ export default function ProductDetailPage() {
 
   if (error || !product) {
     return (
-      <main className="min-h-screen pt-24 pb-20">
+      <main className="min-h-screen pt-20 pb-20">
         <div className="mx-auto max-w-2xl px-4">
           <div className="rounded-xl border border-border bg-card p-6 text-center">
             <AlertCircle className="mx-auto h-10 w-10 text-muted-foreground" />
@@ -187,7 +187,7 @@ export default function ProductDetailPage() {
   const canAddToCart = isMerch ? (!!selectedVariant && effectiveStock > 0) : !soldOut
 
   return (
-    <main className="min-h-screen pt-24 pb-20">
+    <main className="min-h-screen pt-20 pb-20">
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
         <Link
           href="/shop"

@@ -44,7 +44,7 @@ export function SiteHeader() {
         of staying pinned, matching the reference's top-of-hero overlay. */}
     <header className="relative z-10 w-full">
       <div className="mx-auto max-w-7xl px-1 sm:px-2">
-        <div className="flex h-24 items-center gap-1.5 sm:gap-2">
+        <div className="flex h-20 items-center gap-1.5 sm:gap-2">
         {/* Brand */}
         <Link href="/" className="flex shrink-0 items-center" aria-label="MyScope home">
           <Image
@@ -52,7 +52,7 @@ export function SiteHeader() {
             alt="MyScope"
             width={275}
             height={80}
-            className="h-28 w-auto"
+            className="h-20 w-auto"
             style={{ width: "auto" }}
             priority
           />

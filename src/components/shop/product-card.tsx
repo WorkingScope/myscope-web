@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Calendar, ImageIcon, Package, Truck } from "lucide-react"
+import { Calendar, ImageIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
@@ -25,6 +25,9 @@ export interface ShopProductEvent {
 export interface ShopProductData {
   id: string
   product_type: "event_product" | "shop_product"
+  // 'merch' items sell as variants — price/stock here are a rollup
+  // (MIN/SUM), shown as "From <price>" rather than a flat price.
+  kind?: "product" | "merch"
   title: string
   description: string | null
   price: number | string
@@ -85,46 +88,38 @@ export function ProductCard({ product: p }: { product: ShopProductData }) {
       </Link>
 
       <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:gap-2 sm:p-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {p.category && (
-            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary sm:px-2.5 sm:text-[10px]">
-              {p.category}
-            </span>
-          )}
-          {(p.fulfillment === "shipping" || p.fulfillment === "both") && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[9px] font-medium text-muted-foreground sm:text-[10px]">
-              <Truck className="h-2.5 w-2.5" /> Shipping
-            </span>
-          )}
-          {(p.fulfillment === "pickup" || p.fulfillment === "both") && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[9px] font-medium text-muted-foreground sm:text-[10px]">
-              <Package className="h-2.5 w-2.5" /> Pickup
-            </span>
-          )}
-        </div>
+        {p.category && (
+          <span className="inline-flex w-fit items-center rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary sm:px-2.5 sm:text-[10px]">
+            {p.category}
+          </span>
+        )}
 
-        <Link href={`/shop/${p.id}`} className="-mt-1">
+        <Link href={`/shop/${p.id}`}>
           <h3 className="line-clamp-2 text-base font-bold leading-snug tracking-tight text-foreground sm:text-lg">
             {p.title}
           </h3>
         </Link>
 
-        {p.organizer && (
+        {/* Organizer + event condensed into one meta line instead of two
+            stacked rows — less visual weight for secondary info. */}
+        {(p.organizer || p.event) && (
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground sm:text-xs">
-            {p.organizer.profile_image_url ? (
+            {p.organizer?.profile_image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={p.organizer.profile_image_url}
                 alt=""
                 className="h-4 w-4 shrink-0 rounded-full object-cover ring-1 ring-border"
               />
-            ) : (
+            ) : p.organizer ? (
               <div className="h-4 w-4 shrink-0 rounded-full bg-muted ring-1 ring-border" />
+            ) : (
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
             )}
             <span className="line-clamp-1 font-medium">
-              {p.organizer.business_name || "Organizer"}
+              {p.organizer?.business_name || p.event?.title || "Organizer"}
             </span>
-            {p.organizer.verified && (
+            {p.organizer?.verified && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src="/Images/verified badge.png"
@@ -135,21 +130,14 @@ export function ProductCard({ product: p }: { product: ShopProductData }) {
           </div>
         )}
 
-        {p.event && (
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground sm:text-xs">
-            <Calendar className="h-3 w-3 shrink-0" />
-            <span className="line-clamp-1">{p.event.title}</span>
-          </div>
-        )}
-
         <div className="mt-auto space-y-1.5 border-t border-border pt-2 sm:space-y-2 sm:pt-2.5">
-          <div>
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[10px]">
-              {p.currency}
-            </div>
-            <div className="truncate font-heading text-base font-bold leading-tight tracking-tight text-foreground sm:text-xl">
-              {Number(p.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
+          <div className="flex items-baseline gap-1">
+            {p.kind === "merch" && (
+              <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">From</span>
+            )}
+            <span className="truncate font-heading text-base font-bold leading-tight tracking-tight text-foreground sm:text-xl">
+              {p.currency} {Number(p.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
           </div>
           <Button
             asChild

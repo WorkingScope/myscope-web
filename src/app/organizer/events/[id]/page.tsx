@@ -733,7 +733,7 @@ function MerchTab({ eventId, eventTitle }: { eventId: string; eventTitle: string
                 return (
                   <TableRow key={p.id}>
                     <TableCell>
-                      <Link href={`/organizer/shop/${p.id}`} className="group flex items-center gap-3">
+                      <Link href={`/organizer/shop/${p.id}?fromEvent=${eventId}`} className="group flex items-center gap-3">
                         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
                           {cover ? (
                             // eslint-disable-next-line @next/next/no-img-element
