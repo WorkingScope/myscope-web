@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co https://o4511461186732032.ingest.us.sentry.io https://accounts.google.com",
+      "connect-src 'self' https://api.myscope.lk https://o4511461186732032.ingest.us.sentry.io https://accounts.google.com",
       "frame-src https://www.youtube-nocookie.com https://accounts.google.com",
       // Koko's hosted checkout domain isn't in client code (the backend
       // returns it dynamically) — left unscoped here deliberately so
