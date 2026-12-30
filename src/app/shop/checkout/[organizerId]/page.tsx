@@ -284,7 +284,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           organizer_id:      organizerId,
           fulfillment_type:  fulfillmentType,
-          items:             cart.map(c => ({ product_id: c.product_id, quantity: c.quantity })),
+          items:             cart.map(c => ({ product_id: c.product_id, variant_id: c.variant_id, quantity: c.quantity })),
           promo_code:        promo?.code ?? null,
           shipping_address:  fulfillmentType === "shipping" ? { ...address, country: SHIPPING_COUNTRY } : null,
           pickup_note:       fulfillmentType === "pickup" ? pickupNote.trim() : null,
@@ -457,9 +457,14 @@ export default function CheckoutPage() {
 
               <ul className="space-y-2 text-sm">
                 {cart.map(c => (
-                  <li key={c.product_id} className="flex items-start gap-2">
+                  <li key={`${c.product_id}:${c.variant_id ?? ""}`} className="flex items-start gap-2">
                     <span className="text-muted-foreground">{c.quantity}×</span>
-                    <span className="flex-1 line-clamp-2 text-foreground">{c.title}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="line-clamp-2 block text-foreground">{c.title}</span>
+                      {c.variant_label && (
+                        <span className="block text-xs text-muted-foreground">{c.variant_label}</span>
+                      )}
+                    </span>
                     <span className="text-foreground">{formatMoney(c.unit_price * c.quantity, c.currency)}</span>
                   </li>
                 ))}

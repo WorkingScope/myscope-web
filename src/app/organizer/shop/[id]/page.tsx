@@ -33,7 +33,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { ProductForm, type ProductFormValues } from "@/components/organizer/product-form"
+import { ProductForm, type ProductFormValues, type VariantFormValues } from "@/components/organizer/product-form"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
@@ -47,6 +47,7 @@ interface Product {
   id: string
   product_type: "event_product" | "shop_product"
   event_id: string | null
+  kind: "product" | "merch"
   title: string
   description: string | null
   category: string | null
@@ -61,6 +62,14 @@ interface Product {
   status: ProductStatus
   approved_at: string | null
   rejection_reason: string | null
+}
+
+interface Variant {
+  id: string
+  size: string | null
+  color: string | null
+  price: number | string
+  stock_quantity: number
 }
 
 const STATUS_META: Record<
@@ -81,6 +90,7 @@ export default function EditProductPage() {
   const id = typeof params?.id === "string" ? params.id : Array.isArray(params?.id) ? params!.id[0] : ""
   const { user, loading: authLoading } = useOrganizerGuard(`/organizer/shop/${id}`)
   const [product, setProduct]     = React.useState<Product | null>(null)
+  const [variants, setVariants]   = React.useState<Variant[]>([])
   const [loading, setLoading]     = React.useState(true)
   const [error, setError]         = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
@@ -98,6 +108,7 @@ export default function EditProductPage() {
       const data = await res.json()
       if (data?.success) {
         setProduct(data.data?.product)
+        setVariants(data.data?.variants ?? [])
       } else {
         setError(data?.message || "Couldn't load product.")
       }
@@ -114,6 +125,46 @@ export default function EditProductPage() {
     }
   }, [user, fetchProduct])
 
+  // Variants have their own CRUD endpoints (not part of the product PATCH) —
+  // diff the form's variant rows against what was originally loaded: rows
+  // with no `id` are new (POST), rows whose `id` is missing from the form
+  // were removed (DELETE), everything else is a PATCH (cheap to always
+  // re-send; variant edits are infrequent, not a hot path).
+  const syncVariants = async (formVariants: VariantFormValues[]) => {
+    const formIds = new Set(formVariants.filter((v) => v.id).map((v) => v.id))
+    for (const existing of variants) {
+      if (!formIds.has(existing.id)) {
+        await fetch(`${API_URL}/api/organizer/shop/${id}/variants/${existing.id}`, {
+          method: "DELETE",
+          credentials: "include",
+        })
+      }
+    }
+    for (const v of formVariants) {
+      const body = JSON.stringify({
+        size: v.size || null,
+        color: v.color || null,
+        price: Number(v.price),
+        stock_quantity: Number(v.stock_quantity),
+      })
+      if (v.id) {
+        await fetch(`${API_URL}/api/organizer/shop/${id}/variants/${v.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body,
+        })
+      } else {
+        await fetch(`${API_URL}/api/organizer/shop/${id}/variants`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body,
+        })
+      }
+    }
+  }
+
   const handleSave = async (values: ProductFormValues) => {
     setSubmitting(true)
     setError("")
@@ -126,13 +177,18 @@ export default function EditProductPage() {
         title:               values.title,
         description:         values.description || null,
         category:             values.category || null,
-        price:               Number(values.price),
-        stock_quantity:      Number(values.stock_quantity),
         fulfillment:         values.fulfillment,
         pickup_location:     needsPickup ? (values.pickup_location || null) : null,
         pickup_location_url: needsPickup ? (values.pickup_location_url || null) : null,
         images:              values.images,
         is_age_restricted:   values.product_type === "event_product" ? values.is_age_restricted : false,
+        ...(values.kind === "product"
+          ? { price: Number(values.price), stock_quantity: Number(values.stock_quantity) }
+          : {}),
+      }
+
+      if (values.kind === "merch") {
+        await syncVariants(values.variants)
       }
 
       const res = await fetch(`${API_URL}/api/organizer/shop/${id}`, {
@@ -145,6 +201,7 @@ export default function EditProductPage() {
       if (data?.success) {
         setProduct(data.data?.product)
         setSavedAt(Date.now())
+        await fetchProduct() // refresh variants (rollup + any id assigned to new rows)
       } else {
         setError(data?.message || "Couldn't save.")
       }
@@ -242,6 +299,14 @@ export default function EditProductPage() {
   const initial: Partial<ProductFormValues> = {
     product_type:        product.product_type,
     event_id:            product.event_id,
+    kind:                product.kind,
+    variants:            variants.map((v) => ({
+      id: v.id,
+      size: v.size ?? "",
+      color: v.color ?? "",
+      price: String(v.price ?? ""),
+      stock_quantity: String(v.stock_quantity ?? 0),
+    })),
     title:               product.title,
     description:         product.description ?? "",
     category:            product.category ?? "",
@@ -317,9 +382,15 @@ export default function EditProductPage() {
       )}
 
       <ProductForm
-        key={product.id + product.status}
+        // Remount after every save (not just on status change) so a newly-
+        // created variant's real id (assigned server-side) is reflected in
+        // the form — otherwise re-editing it in the same session would
+        // still look "new" (no id) and re-POST a duplicate instead of
+        // PATCHing.
+        key={product.id + product.status + (savedAt ?? 0)}
         initial={initial}
         lockType
+        lockKind
         submitLabel="Save changes"
         onSubmit={handleSave}
         submitting={submitting}

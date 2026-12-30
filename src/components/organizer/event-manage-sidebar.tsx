@@ -33,7 +33,7 @@ export type EventManageTab =
 export const EVENT_MANAGE_TABS: Array<{ value: EventManageTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { value: "overview",  label: "Overview",   icon: BarChart2 },
   { value: "tickets",   label: "Tickets",    icon: Ticket },
-  { value: "merch",     label: "Merch",      icon: ShoppingBag },
+  { value: "merch",     label: "Shop",       icon: ShoppingBag },
   { value: "attendees", label: "Attendees",  icon: UsersIcon },
   { value: "checkin",   label: "Check-in",   icon: ClipboardList },
   { value: "scanners",  label: "Scanners",   icon: QrCode },

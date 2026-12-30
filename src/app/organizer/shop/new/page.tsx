@@ -23,16 +23,18 @@ export default function NewProductPage() {
 
       const payload: Record<string, unknown> = {
         product_type:        "shop_product",
+        kind:                values.kind,
         title:               values.title,
         description:         values.description || null,
         category:            values.category || null,
-        price:               Number(values.price),
-        stock_quantity:      Number(values.stock_quantity),
         fulfillment:         values.fulfillment,
         pickup_location:     needsPickup ? (values.pickup_location || null) : null,
         pickup_location_url: needsPickup ? (values.pickup_location_url || null) : null,
         images:              values.images,
         is_age_restricted:   false,
+        ...(values.kind === "product"
+          ? { price: Number(values.price), stock_quantity: Number(values.stock_quantity) }
+          : {}),
       }
 
       const res = await fetch(`${API_URL}/api/organizer/shop`, {
@@ -42,11 +44,38 @@ export default function NewProductPage() {
         body: JSON.stringify(payload),
       })
       const data = await res.json()
-      if (data?.success) {
-        router.push(`/organizer/shop/${data.data.product.id}`)
-      } else {
+      if (!data?.success) {
         setError(data?.message || "Couldn't create the product.")
+        return
       }
+
+      const productId = data.data.product.id
+
+      // Merch: the product was created with placeholder price/stock — now
+      // add each variant, which recomputes the real rollup server-side.
+      if (values.kind === "merch") {
+        for (const v of values.variants) {
+          const vRes = await fetch(`${API_URL}/api/organizer/shop/${productId}/variants`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              size: v.size || null,
+              color: v.color || null,
+              price: Number(v.price),
+              stock_quantity: Number(v.stock_quantity),
+            }),
+          })
+          const vData = await vRes.json()
+          if (!vData?.success) {
+            setError(vData?.message || "Product was created, but a variant failed to save — edit it to fix.");
+            router.push(`/organizer/shop/${productId}`)
+            return
+          }
+        }
+      }
+
+      router.push(`/organizer/shop/${productId}`)
     } catch {
       setError("Network error.")
     } finally {
@@ -68,7 +97,7 @@ export default function NewProductPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">New product</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Save it as a draft first. Once you&apos;ve added images and stock, submit it for admin review - it goes live after approval.
-          Selling merch for a specific event? Add it from that event&apos;s Merch tab instead.
+          Selling for a specific event? Add it from that event&apos;s Shop tab instead.
         </p>
       </div>
 

@@ -45,9 +45,23 @@ interface ProductEvent {
   venue_name?: string | null
 }
 
+interface Variant {
+  id: string
+  size: string | null
+  color: string | null
+  price: number | string
+  stock_quantity: number
+}
+
 interface Product {
   id: string
   product_type: "event_product" | "shop_product"
+  // 'product' — single SKU, uses price/stock_quantity below directly.
+  // 'merch'   — sold as `variants`; price/stock_quantity here are only a
+  //             rollup (MIN price / SUM stock) for display, never what's
+  //             actually selected/charged — pick a variant instead.
+  kind: "product" | "merch"
+  variants: Variant[]
   title: string
   description: string | null
   price: number | string
@@ -99,6 +113,12 @@ export default function ProductDetailPage() {
   const [activeImage, setActiveImage] = React.useState(0)
   const [qty, setQty] = React.useState(1)
   const [justAdded, setJustAdded] = React.useState(false)
+  // Merch only — which size/color variant the buyer picked. null until they
+  // choose one; Add to cart stays disabled until then.
+  const [variantId, setVariantId] = React.useState<string | null>(null)
+  // Switching variants resets quantity rather than carrying over a count
+  // that might exceed the newly-selected variant's stock.
+  React.useEffect(() => { setQty(1) }, [variantId])
   const { add } = useShopCart(product?.organizer_id ?? null)
   const { open: openCartDrawer } = useCartDrawer()
 
@@ -156,7 +176,15 @@ export default function ProductDetailPage() {
     ? product.images
     : []
   const cover = images[activeImage] || images[0]
+  const isMerch = product.kind === "merch"
+  const selectedVariant = isMerch ? product.variants.find((v) => v.id === variantId) ?? null : null
+  // For 'product', stock_quantity/price are the real fields. For 'merch',
+  // they're a rollup (MIN price / SUM stock across variants) until a
+  // specific variant is picked, then the variant's own values take over.
+  const effectivePrice = selectedVariant ? selectedVariant.price : product.price
+  const effectiveStock = isMerch ? (selectedVariant?.stock_quantity ?? 0) : product.stock_quantity
   const soldOut = product.status === "sold_out" || product.stock_quantity <= 0
+  const canAddToCart = isMerch ? (!!selectedVariant && effectiveStock > 0) : !soldOut
 
   return (
     <main className="min-h-screen pt-24 pb-20">
@@ -215,6 +243,7 @@ export default function ProductDetailPage() {
               </h1>
               <div className="mt-2 flex items-center gap-3">
                 <span className="text-2xl font-semibold text-foreground">
+                  {isMerch && "From "}
                   {formatMoney(product.price, product.currency)}
                 </span>
                 {soldOut && <Badge variant="warning">Sold out</Badge>}
@@ -319,6 +348,45 @@ export default function ProductDetailPage() {
                 must never hide the ability to actually buy the product. */}
             {product.organizer_id && (
               <section className="rounded-xl border border-border bg-card p-4">
+                {/* Merch: pick a size/color before quantity/add-to-cart even
+                    appear — there's no single "the product" to add until a
+                    variant is chosen. Chips rather than a size×color grid
+                    since variants may not cover every combination. */}
+                {isMerch && !soldOut && (
+                  <div className="mb-3 space-y-1.5">
+                    <div className="text-xs font-medium text-muted-foreground">Choose an option</div>
+                    <div className="flex flex-wrap gap-2">
+                      {product.variants.map((v) => {
+                        const label = [v.size, v.color].filter(Boolean).join(" / ") || "Default"
+                        const out = v.stock_quantity <= 0
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            disabled={out}
+                            onClick={() => setVariantId(v.id)}
+                            className={cn(
+                              "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
+                              out
+                                ? "cursor-not-allowed border-border/60 text-muted-foreground/50 line-through"
+                                : v.id === variantId
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border text-foreground hover:bg-muted",
+                            )}
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    {selectedVariant && (
+                      <div className="pt-1 text-lg font-bold text-foreground">
+                        {formatMoney(effectivePrice, product.currency)}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {!soldOut && (
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="inline-flex items-center overflow-hidden rounded-lg border border-border">
@@ -336,8 +404,8 @@ export default function ProductDetailPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setQty((q) => Math.min(product.stock_quantity, q + 1))}
-                        disabled={qty >= product.stock_quantity}
+                        onClick={() => setQty((q) => Math.min(effectiveStock, q + 1))}
+                        disabled={qty >= effectiveStock}
                         className="p-2 text-foreground transition-colors hover:bg-muted disabled:opacity-40"
                         aria-label="Increase quantity"
                       >
@@ -345,13 +413,19 @@ export default function ProductDetailPage() {
                       </button>
                     </div>
                     <Button
+                      disabled={!canAddToCart}
                       onClick={() => {
+                        if (!canAddToCart) return
                         add({
                           product_id:   product.id,
+                          variant_id:   selectedVariant?.id ?? null,
+                          variant_label: selectedVariant
+                            ? [selectedVariant.size, selectedVariant.color].filter(Boolean).join(" / ")
+                            : null,
                           organizer_id: product.organizer_id,
                           title:        product.title,
                           image:        product.images?.[0] || null,
-                          unit_price:   Number(product.price),
+                          unit_price:   Number(effectivePrice),
                           currency:     product.currency,
                           quantity:     qty,
                           fulfillment:  product.fulfillment,
@@ -363,7 +437,7 @@ export default function ProductDetailPage() {
                         setTimeout(() => setJustAdded(false), 1500)
                         openCartDrawer()
                       }}
-                      className="flex-1 min-w-[10rem]"
+                      className="flex-1 min-w-40"
                     >
                       {justAdded ? (
                         <><Check className="mr-1.5 h-4 w-4" /> Added</>

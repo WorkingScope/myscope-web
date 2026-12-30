@@ -164,7 +164,7 @@ type Tab =
 const TABS: Array<{ value: Tab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { value: "overview",  label: "Overview",   icon: BarChart2 },
   { value: "tickets",   label: "Tickets",    icon: Ticket },
-  { value: "merch",     label: "Merch",      icon: ShoppingBag },
+  { value: "merch",     label: "Shop",       icon: ShoppingBag },
   { value: "attendees", label: "Attendees",  icon: UsersIcon },
   { value: "checkin",   label: "Check-in",   icon: ClipboardList },
   { value: "scanners",  label: "Scanners",   icon: QrCode },
@@ -648,6 +648,7 @@ function BigStat({
 interface MerchProductRow {
   id: string
   title: string
+  kind: "product" | "merch"
   price: number | string
   currency: string
   stock_quantity: number
@@ -692,13 +693,13 @@ function MerchTab({ eventId, eventTitle }: { eventId: string; eventTitle: string
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Merch tied to {eventTitle} — shows in the event page's &quot;More from this event&quot; section and under
+          Items tied to {eventTitle} — shows in the event page's &quot;More from this event&quot; section and under
           its own listing on the public Shop page.
         </p>
         <Button asChild size="sm" className="shrink-0">
           <Link href={`/organizer/events/${eventId}/merch/new`}>
             <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Add merch
+            Add item
           </Link>
         </Button>
       </div>
@@ -713,7 +714,7 @@ function MerchTab({ eventId, eventTitle }: { eventId: string; eventTitle: string
       {products === null ? (
         <CardSkeleton />
       ) : products.length === 0 ? (
-        <EmptyHint icon={ShoppingBag} text="No merch yet for this event. Add a product to sell it alongside tickets." />
+        <EmptyHint icon={ShoppingBag} text="No items yet for this event. Add a product or merch to sell alongside tickets." />
       ) : (
         <div className="rounded-2xl bg-card shadow-sm dark:ring-1 dark:ring-white/10">
           <Table>
@@ -752,6 +753,7 @@ function MerchTab({ eventId, eventTitle }: { eventId: string; eventTitle: string
                       </Link>
                     </TableCell>
                     <TableCell className="text-sm text-foreground">
+                      {p.kind === "merch" && "From "}
                       {p.currency} {Number(p.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">

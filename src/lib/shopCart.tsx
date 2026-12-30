@@ -18,6 +18,12 @@ const STORAGE_VERSION = 1
 
 export interface CartItem {
   product_id: string
+  // Set for 'merch' products (size/color variant picked on the product
+  // page); null for 'product' kind, which has no variants. Two lines with
+  // the same product_id but different variant_id are separate cart rows.
+  variant_id: string | null
+  // Snapshot of the variant's "S / Red"-style label, for display only.
+  variant_label: string | null
   organizer_id: string
   title: string
   image: string | null
@@ -149,32 +155,39 @@ export function useShopCart(organizerId: string | null | undefined) {
     setCarts(next)
   }, [carts, organizerId, setCarts])
 
+  // Two lines match (for increment / remove / quantity purposes) only when
+  // BOTH product_id and variant_id agree — a 'merch' product with two
+  // different variants in the cart is two separate rows, not one.
+  const sameLine = (c: CartItem, productId: string, variantId: string | null) =>
+    c.product_id === productId && (c.variant_id ?? null) === (variantId ?? null)
+
   const add = React.useCallback((item: Omit<CartItem, "added_at"> & { quantity?: number }, options?: { replace?: boolean }) => {
     if (!organizerId) return
     const qty = item.quantity && item.quantity > 0 ? item.quantity : 1
-    const existing = cart.find(c => c.product_id === item.product_id)
+    const variantId = item.variant_id ?? null
+    const existing = cart.find(c => sameLine(c, item.product_id, variantId))
     let next: CartItem[]
     if (existing) {
-      next = cart.map(c => c.product_id === item.product_id
+      next = cart.map(c => sameLine(c, item.product_id, variantId)
         ? { ...c, quantity: options?.replace ? qty : c.quantity + qty }
         : c,
       )
     } else {
-      next = [...cart, { ...item, quantity: qty, added_at: Date.now() }]
+      next = [...cart, { ...item, variant_id: variantId, quantity: qty, added_at: Date.now() }]
     }
     setCart(next)
   }, [cart, organizerId, setCart])
 
-  const remove = React.useCallback((productId: string) => {
-    setCart(cart.filter(c => c.product_id !== productId))
+  const remove = React.useCallback((productId: string, variantId: string | null = null) => {
+    setCart(cart.filter(c => !sameLine(c, productId, variantId)))
   }, [cart, setCart])
 
-  const setQuantity = React.useCallback((productId: string, quantity: number) => {
+  const setQuantity = React.useCallback((productId: string, quantity: number, variantId: string | null = null) => {
     if (quantity <= 0) {
-      setCart(cart.filter(c => c.product_id !== productId))
+      setCart(cart.filter(c => !sameLine(c, productId, variantId)))
       return
     }
-    setCart(cart.map(c => c.product_id === productId ? { ...c, quantity } : c))
+    setCart(cart.map(c => sameLine(c, productId, variantId) ? { ...c, quantity } : c))
   }, [cart, setCart])
 
   const clear = React.useCallback(() => setCart([]), [setCart])

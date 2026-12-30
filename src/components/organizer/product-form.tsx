@@ -8,7 +8,22 @@ import { cn } from "@/lib/utils"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
+// A single size/color variant row. `id` is present when editing an existing
+// variant (PATCH target), absent for a new row still being built (POST).
+export type VariantFormValues = {
+  id?: string
+  size: string
+  color: string
+  price: string
+  stock_quantity: string
+}
+
 export type ProductFormValues = {
+  // 'product' — single SKU, flat price/stock below (food, liquor, misc).
+  // 'merch'   — sold as size/color variants instead; price/stock_quantity
+  //             become a read-only rollup set by the server, not edited here.
+  kind: "product" | "merch"
+  variants: VariantFormValues[]
   product_type: "event_product" | "shop_product"
   event_id: string | null
   title: string
@@ -27,6 +42,8 @@ export type ProductFormValues = {
   is_age_restricted: boolean
 }
 
+const emptyVariant = (): VariantFormValues => ({ size: "", color: "", price: "", stock_quantity: "0" })
+
 export type EventOption = {
   id: string
   title: string
@@ -38,6 +55,12 @@ interface ProductFormProps {
   // When provided, product_type/event_id fields are read-only (used on the
   // edit page since changing the type would break event-linked listings).
   lockType?: boolean
+  // When provided, the Product/Merch choice is read-only — always true once
+  // a product already exists (changing kind post-creation would orphan
+  // either the flat price/stock fields or any variants already created).
+  // Left interactive on create pages so it's a real decision, not merely
+  // disabled-but-visible.
+  lockKind?: boolean
   submitLabel: string
   onSubmit: (values: ProductFormValues) => Promise<void> | void
   submitting?: boolean
@@ -51,6 +74,8 @@ interface ProductFormProps {
 }
 
 const defaults: ProductFormValues = {
+  kind:                "product",
+  variants:            [],
   product_type:        "shop_product",
   event_id:            null,
   title:               "",
@@ -68,6 +93,7 @@ const defaults: ProductFormValues = {
 export function ProductForm({
   initial,
   lockType = false,
+  lockKind = false,
   submitLabel,
   onSubmit,
   submitting = false,
@@ -120,6 +146,34 @@ export function ProductForm({
     })
   }
 
+  // Product/Merch toggle: switching to merch seeds one empty variant row
+  // (same "never fewer than 1 row" rule the row list below enforces);
+  // switching back to product just clears variants — they aren't submitted
+  // for a 'product' kind anyway.
+  const setKind = (kind: ProductFormValues["kind"]) => {
+    setValues((prev) => ({
+      ...prev,
+      kind,
+      variants: kind === "merch" ? (prev.variants.length ? prev.variants : [emptyVariant()]) : [],
+    }))
+  }
+
+  const updVariant = (idx: number, patch: Partial<VariantFormValues>) => {
+    setValues((prev) => {
+      const next = prev.variants.slice()
+      next[idx] = { ...next[idx], ...patch }
+      return { ...prev, variants: next }
+    })
+  }
+
+  const addVariant = () => {
+    setValues((prev) => ({ ...prev, variants: [...prev.variants, emptyVariant()] }))
+  }
+
+  const removeVariant = (idx: number) => {
+    setValues((prev) => ({ ...prev, variants: prev.variants.filter((_, i) => i !== idx) }))
+  }
+
   const handleUpload = async (file: File) => {
     setUploadError("")
     if (values.images.length >= 8) {
@@ -162,52 +216,100 @@ export function ProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Product type */}
+      {/* Product type — once lockType is set (e.g. the event-scoped "Add
+          item" flow, which already knows the type/event from context, or
+          the edit page, where changing type would break event-linked
+          listings), this is a FACT not a choice: show it as plain read-only
+          text instead of the interactive cards + picker, which previously
+          stayed fully visible just disabled — confusing, since it looked
+          like an editable decision the organizer was expected to make. */}
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-sm font-semibold text-foreground">Product type</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Event products attach to a specific event and show under that event's "Merch" section.
-          Shop products are organizer-wide and only appear in the global shop and your storefront.
-        </p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <TypeCard
-            label="Event product"
-            description="Tied to one of your events."
-            selected={values.product_type === "event_product"}
-            disabled={lockType}
-            onClick={() => setProductType("event_product")}
-          />
-          <TypeCard
-            label="Shop product"
-            description="General merch, sold under your storefront."
-            selected={values.product_type === "shop_product"}
-            disabled={lockType}
-            onClick={() => setProductType("shop_product")}
-          />
-        </div>
+        {lockType ? (
+          <p className="mt-2 text-sm text-foreground">
+            {values.product_type === "event_product"
+              ? `Tied to event: ${events.find((e) => e.id === values.event_id)?.title ?? "this event"}`
+              : "Shop product — sold under your storefront."}
+          </p>
+        ) : (
+          <>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Event products attach to a specific event and show under that event's "Shop" section.
+              Shop products are organizer-wide and only appear in the global shop and your storefront.
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <TypeCard
+                label="Event product"
+                description="Tied to one of your events."
+                selected={values.product_type === "event_product"}
+                onClick={() => setProductType("event_product")}
+              />
+              <TypeCard
+                label="Shop product"
+                description="General merch, sold under your storefront."
+                selected={values.product_type === "shop_product"}
+                onClick={() => setProductType("shop_product")}
+              />
+            </div>
 
-        {values.product_type === "event_product" && (
-          <div className="mt-4 space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Event</label>
-            <select
-              required
-              aria-label="Event"
-              disabled={lockType}
-              value={values.event_id ?? ""}
-              onChange={(e) => update("event_id", e.target.value || null)}
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30"
-            >
-              <option value="">Select an event...</option>
-              {events.map((ev) => (
-                <option key={ev.id} value={ev.id}>{ev.title}</option>
-              ))}
-            </select>
-            {events.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                No live events yet. Create and approve an event first, or use a shop product.
-              </p>
+            {values.product_type === "event_product" && (
+              <div className="mt-4 space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Event</label>
+                <select
+                  required
+                  aria-label="Event"
+                  value={values.event_id ?? ""}
+                  onChange={(e) => update("event_id", e.target.value || null)}
+                  className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm text-foreground dark:bg-input/30"
+                >
+                  <option value="">Select an event...</option>
+                  {events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>{ev.title}</option>
+                  ))}
+                </select>
+                {events.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    No live events yet. Create and approve an event first, or use a shop product.
+                  </p>
+                )}
+              </div>
             )}
-          </div>
+          </>
+        )}
+      </section>
+
+      {/* What are you selling? — orthogonal to the scope choice above:
+          'product' (food, liquor, misc — one SKU) vs 'merch' (apparel,
+          sold as size/color variants below). Locked after creation
+          (lockKind) since changing it would orphan either the flat price/
+          stock fields or any variants already created. */}
+      <section className="rounded-xl border border-border bg-card p-5">
+        <h2 className="text-sm font-semibold text-foreground">What are you selling?</h2>
+        {lockKind ? (
+          <p className="mt-2 text-sm text-foreground">
+            {values.kind === "merch" ? "Merch — sized/colored variants below." : "Product — a single item, no variants."}
+          </p>
+        ) : (
+          <>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Product is one SKU with a single price and stock count (food, liquor, posters...).
+              Merch comes in sizes/colors, each priced and stocked separately (t-shirts, caps...).
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <TypeCard
+                label="Product"
+                description="One item — food, liquor, misc."
+                selected={values.kind === "product"}
+                onClick={() => setKind("product")}
+              />
+              <TypeCard
+                label="Merch"
+                description="Apparel with size/color variants."
+                selected={values.kind === "merch"}
+                onClick={() => setKind("merch")}
+              />
+            </div>
+          </>
         )}
       </section>
 
@@ -248,18 +350,22 @@ export function ProductForm({
               placeholder="Apparel, Posters..."
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Price *</label>
-            <Input
-              required
-              type="number"
-              step="0.01"
-              min="0"
-              value={values.price}
-              onChange={(e) => update("price", e.target.value)}
-              placeholder="1500.00"
-            />
-          </div>
+          {/* Merch has no single price — each variant below carries its own.
+              Hidden (not disabled) since it isn't a field for this kind at all. */}
+          {values.kind === "product" && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Price *</label>
+              <Input
+                required
+                type="number"
+                step="0.01"
+                min="0"
+                value={values.price}
+                onChange={(e) => update("price", e.target.value)}
+                placeholder="1500.00"
+              />
+            </div>
+          )}
         </div>
 
         {values.product_type === "event_product" && (
@@ -280,17 +386,22 @@ export function ProductForm({
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Stock *</label>
-            <Input
-              required
-              type="number"
-              min="0"
-              step="1"
-              value={values.stock_quantity}
-              onChange={(e) => update("stock_quantity", e.target.value)}
-            />
-          </div>
+          {/* Merch's stock lives per-variant below — the parent's
+              stock_quantity becomes a server-computed rollup, not a field
+              here. */}
+          {values.kind === "product" && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Stock *</label>
+              <Input
+                required
+                type="number"
+                min="0"
+                step="1"
+                value={values.stock_quantity}
+                onChange={(e) => update("stock_quantity", e.target.value)}
+              />
+            </div>
+          )}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Fulfillment</label>
             <div className="flex gap-1.5">
@@ -348,6 +459,88 @@ export function ProductForm({
           </div>
         )}
       </section>
+
+      {/* Variants — merch only. Each row is its own size/color/price/stock,
+          same repeatable-row pattern as event ticket types (TicketsStep in
+          organizer/events/create/page.tsx): controlled array, add/remove
+          with a "can't remove the last row" guard. */}
+      {values.kind === "merch" && (
+        <section className="rounded-xl border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold text-foreground">Variants</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            One row per size/color combination you sell. Each has its own price and stock.
+          </p>
+
+          <div className="mt-4 space-y-3">
+            {values.variants.map((v, idx) => (
+              <div key={idx} className="rounded-lg border border-border/70 bg-muted/30 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Variant #{idx + 1}
+                  </span>
+                  {values.variants.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeVariant(idx)}
+                      className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`Remove variant ${idx + 1}`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="mt-2 grid gap-3 sm:grid-cols-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">Size</label>
+                    <Input
+                      maxLength={64}
+                      value={v.size}
+                      onChange={(e) => updVariant(idx, { size: e.target.value })}
+                      placeholder="S, M, L..."
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">Color</label>
+                    <Input
+                      maxLength={64}
+                      value={v.color}
+                      onChange={(e) => updVariant(idx, { color: e.target.value })}
+                      placeholder="Red, Blue..."
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">Price *</label>
+                    <Input
+                      required
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={v.price}
+                      onChange={(e) => updVariant(idx, { price: e.target.value })}
+                      placeholder="1500.00"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">Stock *</label>
+                    <Input
+                      required
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={v.stock_quantity}
+                      onChange={(e) => updVariant(idx, { stock_quantity: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={addVariant}>
+            Add variant
+          </Button>
+        </section>
+      )}
 
       {/* Images */}
       <section className="rounded-xl border border-border bg-card p-5">

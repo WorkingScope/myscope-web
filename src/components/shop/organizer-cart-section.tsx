@@ -111,10 +111,10 @@ export function OrganizerCartSection({
       <ul className="divide-y divide-border">
         {cart.map((item) => (
           <CartLine
-            key={item.product_id}
+            key={`${item.product_id}:${item.variant_id ?? ""}`}
             item={item}
-            onRemove={() => remove(item.product_id)}
-            onSetQuantity={(q) => setQuantity(item.product_id, q)}
+            onRemove={() => remove(item.product_id, item.variant_id)}
+            onSetQuantity={(q) => setQuantity(item.product_id, q, item.variant_id)}
           />
         ))}
       </ul>
@@ -186,6 +186,9 @@ function CartLine({
         >
           {item.title}
         </Link>
+        {item.variant_label && (
+          <div className="mt-0.5 text-xs text-muted-foreground">{item.variant_label}</div>
+        )}
         <div className="mt-0.5 text-xs text-muted-foreground">
           {formatMoney(item.unit_price, item.currency)} each
         </div>
