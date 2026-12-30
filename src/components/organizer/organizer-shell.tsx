@@ -35,12 +35,13 @@ export function OrganizerShell({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) =>
     href === "/organizer" ? pathname === "/organizer" : pathname.startsWith(href)
 
-  // The single-event manage page (/organizer/events/<id>) and its Edit
-  // event page (/organizer/events/<id>/edit) share their own left sidebar
-  // for the 9 management tabs — showing this outer Workspace sidebar there
-  // too would mean two competing rails. Scoped to exactly those two routes
-  // (not the /events list or /events/new).
-  const isEventManagePage = /^\/organizer\/events\/[^/]+(\/edit)?$/.test(pathname ?? "")
+  // The single-event manage page (/organizer/events/<id>), its Edit event
+  // page (/organizer/events/<id>/edit), and sub-pages that render their own
+  // EventManageSidebar (currently just .../merch/new) share their own left
+  // sidebar for the management tabs — showing this outer Workspace sidebar
+  // there too would mean two competing rails. Scoped to exactly those
+  // routes (not the /events list or /events/new).
+  const isEventManagePage = /^\/organizer\/events\/[^/]+(\/edit|\/merch\/new)?$/.test(pathname ?? "")
 
   // The event-manage page owns a full-bleed, edge-to-edge sidebar (not a
   // floating card inside the padded/max-width shell like every other
