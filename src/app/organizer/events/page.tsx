@@ -249,9 +249,10 @@ export default function OrganizerEventsPage() {
         </Button>
       </div>
 
-      {/* Toolbar — view toggle, search, and (for upcoming) status filters all
-          grouped into one panel instead of three separate floating rows. */}
-      <div className="rounded-xl bg-card p-3 shadow-sm dark:ring-1 dark:ring-white/10">
+      {/* Toolbar — view toggle + search on one row, status filters as a
+          distinct second row. Split into two clearly separated groups
+          (rather than one dense panel) so each control reads at a glance. */}
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {/* Upcoming / Past toggle — drives the API call. "Past" hides events
               that have already happened from public listings but keeps them
@@ -264,7 +265,7 @@ export default function OrganizerEventsPage() {
                 setStatusFilter("all")
               }}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors",
                 viewMode === "upcoming"
                   ? "bg-card text-primary shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -280,7 +281,7 @@ export default function OrganizerEventsPage() {
                 setStatusFilter("all")
               }}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                "inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors",
                 viewMode === "past"
                   ? "bg-card text-primary shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -309,16 +310,22 @@ export default function OrganizerEventsPage() {
               placeholder="Search your events…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 w-full rounded-lg bg-muted pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
         </div>
 
         {/* Status filters — only meaningful for upcoming events. For past
             events everything is by definition "Live" (otherwise it wouldn't
-            have run), so the filter row would just be noise. */}
+            have run), so the filter row would just be noise. A real
+            segmented control (one active pill, not two overlapping "active"
+            treatments) with the count folded into the label instead of a
+            separate competing badge. */}
         {viewMode === "upcoming" && (
-          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
+            <span className="mr-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Status
+            </span>
             {STATUS_FILTERS.map((f) => {
               const active = statusFilter === f.value
               const n = counts[f.value] ?? 0
@@ -328,19 +335,14 @@ export default function OrganizerEventsPage() {
                   type="button"
                   onClick={() => setStatusFilter(f.value)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition-colors",
+                    "rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
                     active
-                      ? "bg-primary/10 text-primary"
-                      : "bg-muted text-muted-foreground hover:text-foreground",
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                   )}
                 >
                   {f.label}
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                      active ? "bg-primary/15 text-primary" : "bg-background text-muted-foreground",
-                    )}
-                  >
+                  <span className={cn("ml-1.5 tabular-nums", active ? "text-primary-foreground/70" : "text-muted-foreground/70")}>
                     {n}
                   </span>
                 </button>
@@ -439,11 +441,12 @@ function OrganizerEventRow({
   const canSubmit = event.approval_status === "draft" || event.approval_status === "rejected"
 
   return (
-    <li className="overflow-hidden rounded-xl bg-card shadow-sm dark:ring-1 dark:ring-white/10">
+    <li className="overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
       <div className="flex flex-col gap-0 sm:flex-row">
-        {/* Banner thumbnail — status badge overlaid in the corner so the
-            content side can lead with the title instead of a badge row. */}
-        <div className="relative aspect-21/9 w-full shrink-0 overflow-hidden bg-muted sm:aspect-auto sm:h-auto sm:w-44">
+        {/* Banner thumbnail — no overlaid badge. Status lives in the content
+            header instead, where it's legible against every banner image
+            (an overlaid badge was unreadable against busy/dark artwork). */}
+        <div className="aspect-21/9 w-full shrink-0 overflow-hidden bg-muted sm:aspect-auto sm:h-auto sm:w-48">
           {event.banner_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -457,40 +460,44 @@ function OrganizerEventRow({
               <Ticket className="h-8 w-8" />
             </div>
           )}
-          <div className="absolute left-2 top-2">
-            <Badge variant={meta.variant}>
-              <Icon className="h-3 w-3" />
-              {meta.label}
-            </Badge>
-          </div>
         </div>
 
         {/* Content */}
-        <div className="flex flex-1 flex-col gap-2.5 p-4 sm:py-5 sm:pr-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h3 className="text-base font-semibold leading-tight text-foreground sm:text-lg">
+        <div className="flex flex-1 flex-col gap-3 p-4 sm:py-5 sm:pr-5">
+          {/* Header: status leads (it's the single most important fact about
+              this row), title follows at a clear, larger weight. Category /
+              seating-mode tags move to their own row below so they never
+              compete with the title for space. */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Badge variant={meta.variant}>
+                <Icon className="h-3 w-3" />
+                {meta.label}
+              </Badge>
+              {(event.category || (event.seating_mode && event.seating_mode !== "none")) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {event.category && (
+                    <Badge variant="outline" className="capitalize">
+                      {event.category}
+                    </Badge>
+                  )}
+                  {event.seating_mode && event.seating_mode !== "none" && (
+                    <Badge variant="outline">
+                      {SEATING_MODE_LABEL[event.seating_mode]}
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </div>
+            <h3 className="text-lg font-semibold leading-tight text-foreground">
               {event.title}
             </h3>
-            {(event.category || (event.seating_mode && event.seating_mode !== "none")) && (
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {event.category && (
-                  <Badge variant="outline" className="capitalize">
-                    {event.category}
-                  </Badge>
-                )}
-                {event.seating_mode && event.seating_mode !== "none" && (
-                  <Badge variant="outline">
-                    {SEATING_MODE_LABEL[event.seating_mode]}
-                  </Badge>
-                )}
-              </div>
-            )}
           </div>
 
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
             {dateObj && (
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5" />
+                <Calendar className="h-4 w-4" />
                 {dateObj.toLocaleString("en-US", {
                   month: "short",
                   day: "numeric",
@@ -502,7 +509,7 @@ function OrganizerEventRow({
             )}
             {event.venue_name && (
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5" />
+                <MapPin className="h-4 w-4" />
                 {event.venue_name}
               </span>
             )}
@@ -523,13 +530,17 @@ function OrganizerEventRow({
             />
           )}
 
-          <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-1">
+          {/* Actions — Manage is the primary action for live events (solid
+              button); Edit/Delete are secondary (outline). Separated from the
+              content above by a hairline so the row reads as a distinct
+              footer instead of just more stacked text. */}
+          <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
             {/* "Manage" opens the per-event control page (analytics + tickets +
                 attendees + promo + waitlist + comms in one). Hidden for draft
                 and pending events — there's nothing to manage until an event is
                 live, so those only get Edit/Delete. */}
             {event.approval_status !== "draft" && event.approval_status !== "pending" && (
-              <Button asChild variant="outline" size="sm">
+              <Button asChild size="sm">
                 <Link href={`/organizer/events/${event.id}`}>
                   <BarChart2 /> Manage
                 </Link>
