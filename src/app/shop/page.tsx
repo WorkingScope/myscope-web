@@ -145,7 +145,7 @@ function ShopPageInner() {
             Shop
           </h1>
           <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Merch and gear from MyScope Events — event-specific items grouped by event, plus everything else below.
+            Merch and gear from MyScope Events, event-specific items grouped by event, plus everything else below.
           </p>
         </div>
 

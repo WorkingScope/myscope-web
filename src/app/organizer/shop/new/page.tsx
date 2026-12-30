@@ -68,7 +68,7 @@ export default function NewProductPage() {
           })
           const vData = await vRes.json()
           if (!vData?.success) {
-            setError(vData?.message || "Product was created, but a variant failed to save — edit it to fix.");
+            setError(vData?.message || "Product was created, but a variant failed to save. Edit it to fix.");
             router.push(`/organizer/shop/${productId}`)
             return
           }

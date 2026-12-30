@@ -229,7 +229,7 @@ export function ProductForm({
           <p className="mt-2 text-sm text-foreground">
             {values.product_type === "event_product"
               ? `Tied to event: ${events.find((e) => e.id === values.event_id)?.title ?? "this event"}`
-              : "Shop product — sold under your storefront."}
+              : "Shop product, sold under your storefront."}
           </p>
         ) : (
           <>
@@ -287,7 +287,7 @@ export function ProductForm({
         <h2 className="text-sm font-semibold text-foreground">What are you selling?</h2>
         {lockKind ? (
           <p className="mt-2 text-sm text-foreground">
-            {values.kind === "merch" ? "Merch — sized/colored variants below." : "Product — a single item, no variants."}
+            {values.kind === "merch" ? "Merch, sized/colored variants below." : "Product, a single item, no variants."}
           </p>
         ) : (
           <>
@@ -298,7 +298,7 @@ export function ProductForm({
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <TypeCard
                 label="Product"
-                description="One item — food, liquor, misc."
+                description="One item: food, liquor, misc."
                 selected={values.kind === "product"}
                 onClick={() => setKind("product")}
               />

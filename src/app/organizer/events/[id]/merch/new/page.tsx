@@ -75,7 +75,7 @@ export default function NewEventMerchPage() {
           })
           const vData = await vRes.json()
           if (!vData?.success) {
-            setError(vData?.message || "Product was created, but a variant failed to save — edit it to fix.");
+            setError(vData?.message || "Product was created, but a variant failed to save. Edit it to fix.");
             router.push(`/organizer/events/${eventId}?tab=merch`)
             return
           }
@@ -99,7 +99,7 @@ export default function NewEventMerchPage() {
         onTabChange={(tab) => router.push(`/organizer/events/${eventId}?tab=${tab}`)}
       />
       <div className="min-w-0 flex-1 space-y-5 p-4 sm:p-6">
-        <div className="mx-auto max-w-3xl space-y-6">
+        <div className="w-full space-y-6">
           <Link
             href={`/organizer/events/${eventId}?tab=merch`}
             className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -111,7 +111,7 @@ export default function NewEventMerchPage() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">New item</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Save it as a draft first. Once you&apos;ve added images and stock, submit it for admin review — it goes
+              Save it as a draft first. Once you&apos;ve added images and stock, submit it for admin review, it goes
               live after approval, alongside this event&apos;s tickets.
             </p>
           </div>
