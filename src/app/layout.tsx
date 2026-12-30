@@ -104,7 +104,7 @@ export default function RootLayout({
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
   return (
-    <html lang="en" className="dark" style={{ colorScheme: "dark" }} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
@@ -155,7 +155,7 @@ export default function RootLayout({
             }),
           }}
         />
-        <ThemeProvider>
+        <ThemeProvider defaultTheme="dark">
           <GoogleOAuthProvider clientId={googleClientId}>
             <AuthProvider>
               <ShopCartProvider>
