@@ -50,6 +50,9 @@ interface ProductRow {
   id: string
   organizer_id: string
   product_type: ProductType
+  // 'product' — single SKU. 'merch' — sold as variants; price/stock_quantity
+  // here are a rollup (MIN/SUM), not the real per-variant figures.
+  kind: "product" | "merch"
   event_id: string | null
   title: string
   description: string | null
@@ -236,8 +239,8 @@ export default function OrganizerShopPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Shop</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Your organizer-wide storefront. New listings are reviewed by an admin before they go live. Selling merch
-            for a specific event? Manage it from that event&apos;s Merch tab instead.
+            Your organizer-wide storefront. New listings are reviewed by an admin before they go live. Selling
+            for a specific event? Manage it from that event&apos;s Shop tab instead.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -269,31 +272,28 @@ export default function OrganizerShopPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative max-w-sm flex-1">
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products or category..."
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
+      {/* One clean bar: search, then status tabs after a divider (wraps on
+          mobile instead of stacking into separate rows) — same pattern as
+          the organizer Events toolbar. Plain text tabs, not colored pills. */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search products or category..."
+          className="h-9 max-w-xs"
+        />
+        <div className="flex flex-wrap items-center gap-4 border-l border-border pl-3">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.value}
               type="button"
               onClick={() => setStatusFilter(f.value)}
               className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                statusFilter === f.value
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground",
+                "text-sm font-medium transition-colors",
+                statusFilter === f.value ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {f.label}
-              <span className="ml-1.5 text-[10px] text-muted-foreground">
-                ({counts[f.value]})
-              </span>
+              {f.label} <span className="tabular-nums">({counts[f.value]})</span>
             </button>
           ))}
         </div>
@@ -334,8 +334,13 @@ export default function OrganizerShopPage() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="truncate font-medium text-foreground group-hover:text-primary">
-                            {p.title}
+                          <div className="flex items-center gap-1.5">
+                            <div className="truncate font-medium text-foreground group-hover:text-primary">
+                              {p.title}
+                            </div>
+                            {p.kind === "merch" && (
+                              <Badge variant="outline" className="shrink-0">Merch</Badge>
+                            )}
                           </div>
                           {p.category && (
                             <div className="text-xs text-muted-foreground">{p.category}</div>
@@ -344,6 +349,7 @@ export default function OrganizerShopPage() {
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-foreground">
+                      {p.kind === "merch" && "From "}
                       {formatMoney(p.price, p.currency)}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
@@ -515,7 +521,7 @@ function EmptyState({ hasAny }: { hasAny: boolean }) {
       <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
         {hasAny
           ? "Try a different status or clear the search."
-          : "Create your first listing. Event merch attaches to a specific event; shop products live in your storefront."}
+          : "Create your first listing. Items for a specific event attach there instead; shop products live in your storefront."}
       </p>
       {!hasAny && (
         <Button asChild className="mt-4">

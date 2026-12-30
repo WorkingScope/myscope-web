@@ -203,29 +203,25 @@ export default function OrganizerProductOrdersPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="max-w-sm flex-1">
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by order, buyer name or email..."
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by order, buyer name or email..."
+          className="h-9 max-w-xs"
+        />
+        <div className="flex flex-wrap items-center gap-4 border-l border-border pl-3">
           {FILTERS.map((f) => (
             <button
               key={f.value}
               type="button"
               onClick={() => setFilter(f.value)}
               className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                filter === f.value
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+                "text-sm font-medium transition-colors",
+                filter === f.value ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {f.label}
-              <span className="ml-1.5 text-[10px] text-muted-foreground">({counts[f.value]})</span>
+              {f.label} <span className="tabular-nums">({counts[f.value]})</span>
             </button>
           ))}
         </div>

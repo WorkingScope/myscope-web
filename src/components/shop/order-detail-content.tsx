@@ -30,6 +30,7 @@ export interface OrderItem {
   id: string
   product_id: string
   title_snapshot: string
+  variant_label_snapshot?: string | null
   image_snapshot: string | null
   unit_price: number | string
   quantity: number
@@ -177,6 +178,9 @@ export function OrderMainDetails({ order, items }: { order: OrderDetail; items: 
                   >
                     {it.title_snapshot}
                   </Link>
+                  {it.variant_label_snapshot && (
+                    <div className="text-xs text-muted-foreground">{it.variant_label_snapshot}</div>
+                  )}
                   <div className="text-xs text-muted-foreground">
                     Qty {it.quantity} · {formatMoney(it.unit_price, order.currency)} each
                   </div>
@@ -427,6 +431,9 @@ export function OrderInlineDetail({
                   >
                     {it.title_snapshot}
                   </Link>
+                  {it.variant_label_snapshot && (
+                    <div className="text-xs text-muted-foreground">{it.variant_label_snapshot}</div>
+                  )}
                   <div className="text-xs text-muted-foreground">
                     Qty {it.quantity} · {formatMoney(it.unit_price, order.currency)} each
                   </div>
