@@ -16,69 +16,31 @@ type ThemeProviderState = {
   setTheme: (theme: Theme) => void
 }
 
+// Dark mode only — light mode is disabled site-wide. `theme`/`resolvedTheme`
+// are always "dark" and `setTheme` is a no-op; kept as a real context (rather
+// than deleting useTheme entirely) so existing consumers don't need changes.
 const initialState: ThemeProviderState = {
-  theme: "system",
-  resolvedTheme: "light",
+  theme: "dark",
+  resolvedTheme: "dark",
   setTheme: () => null,
 }
 
 const ThemeProviderContext = React.createContext<ThemeProviderState>(initialState)
 
-export function ThemeProvider({
-  children,
-  defaultTheme = "system",
-  storageKey = "myscope-web-theme",
-}: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(() => {
-    if (typeof window === "undefined") return defaultTheme
-    return (localStorage.getItem(storageKey) as Theme | null) || defaultTheme
-  })
-
-  const [resolvedTheme, setResolvedTheme] = React.useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "light"
-    const stored = (localStorage.getItem(storageKey) as Theme | null) || defaultTheme
-    if (stored === "system") {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-    }
-    return stored
-  })
-
-  // Apply the chosen theme to <html> and follow the system preference if
-  // the user selected "system".
+export function ThemeProvider({ children }: ThemeProviderProps) {
+  // <html> already has the "dark" class hardcoded in layout.tsx (no FOUC),
+  // this just keeps it pinned and clears any stale localStorage preference
+  // from before light mode was removed.
   React.useEffect(() => {
     const root = document.documentElement
-    const mql = window.matchMedia("(prefers-color-scheme: dark)")
-
-    const apply = () => {
-      const next = theme === "system" ? (mql.matches ? "dark" : "light") : theme
-      root.classList.remove("light", "dark")
-      root.classList.add(next)
-      root.style.colorScheme = next
-      setResolvedTheme(next)
-    }
-
-    apply()
-
-    if (theme === "system") {
-      mql.addEventListener("change", apply)
-      return () => mql.removeEventListener("change", apply)
-    }
-  }, [theme])
-
-  const value = React.useMemo<ThemeProviderState>(
-    () => ({
-      theme,
-      resolvedTheme,
-      setTheme: (t: Theme) => {
-        localStorage.setItem(storageKey, t)
-        setThemeState(t)
-      },
-    }),
-    [theme, resolvedTheme, storageKey],
-  )
+    root.classList.remove("light")
+    root.classList.add("dark")
+    root.style.colorScheme = "dark"
+    localStorage.removeItem("myscope-web-theme")
+  }, [])
 
   return (
-    <ThemeProviderContext.Provider value={value}>
+    <ThemeProviderContext.Provider value={initialState}>
       {children}
     </ThemeProviderContext.Provider>
   )

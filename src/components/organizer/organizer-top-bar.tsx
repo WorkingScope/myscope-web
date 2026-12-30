@@ -8,7 +8,6 @@ import { DropdownMenu } from "radix-ui"
 import { ChevronDown, LogOut } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { useTheme } from "@/components/theme/theme-provider"
-import { ThemeToggle } from "@/components/ui/theme-toggle"
 
 /**
  * Standalone top bar for the organizer dashboard — replaces the branding /
@@ -61,8 +60,6 @@ export function OrganizerTopBar() {
         </Link>
 
         <div className="ml-auto flex items-center gap-1">
-          <ThemeToggle />
-
           {user && (
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>

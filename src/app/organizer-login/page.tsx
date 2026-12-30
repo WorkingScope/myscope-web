@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 import { AlertCircle, Loader } from "lucide-react"
 import { useGoogleLogin } from "@react-oauth/google"
 import { useAuth } from "@/context/AuthContext"
-import { ThemeToggle } from "@/components/ui/theme-toggle"
 import { useTheme } from "@/components/theme/theme-provider"
 import { ORGANIZER_ROLES } from "@/hooks/useOrganizerGuard"
 
@@ -83,14 +82,8 @@ export default function OrganizerLoginPage() {
 
   return (
     // Transparent wrapper — the root layout's ambient beam background shows
-    // through, same atmosphere as the rest of the site. No top bar here; just
-    // a theme toggle in the corner since this standalone page has no other
-    // access to one.
+    // through, same atmosphere as the rest of the site.
     <div className="organizer-scope relative flex min-h-screen w-full items-center justify-center bg-background px-4 py-8">
-      <div className="absolute right-4 top-4">
-        <ThemeToggle />
-      </div>
-
       <div className="w-full max-w-sm">
 
         <div className="mb-8 flex flex-col items-center gap-3">
