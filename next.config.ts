@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
+  // Minimal, self-contained server bundle — this app is self-hosted on a
+  // VPS behind Nginx (not Vercel), so `next start`'s full node_modules tree
+  // isn't needed; PM2 runs the standalone server.js instead.
+  output: "standalone",
   reactCompiler: true,
   // Drops the "X-Powered-By: Next.js" response header — free framework
   // fingerprinting for an attacker, no upside for anyone else.
@@ -10,9 +14,9 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       // Google profile pictures
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
-      // Supabase Storage (event banners + any future user avatars)
-      { protocol: "https", hostname: "*.supabase.co" },
-      { protocol: "https", hostname: "*.supabase.in" },
+      // Cloudflare R2 (event banners, avatars, etc.) — replaces Supabase
+      // Storage, which this app no longer talks to.
+      { protocol: "https", hostname: "cdn.myscope.lk" },
     ],
   },
   async headers() {
