@@ -406,7 +406,7 @@ export default function EditEventPage() {
       <EventManageSidebar mode="edit" eventId={id!} />
 
       <div className="min-w-0 flex-1 p-4 sm:p-6">
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="w-full space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Edit event</h1>
