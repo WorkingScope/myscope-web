@@ -15,7 +15,6 @@ import {
   Loader,
   MapPin,
   Plus,
-  Search,
   Send,
   Ticket,
   Trash2,
@@ -94,7 +93,6 @@ export default function OrganizerEventsPage() {
   const [loading, setLoading] = React.useState(true)
   const [submittingId, setSubmittingId] = React.useState<string | null>(null)
   const [error, setError] = React.useState("")
-  const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState<"all" | ApprovalStatus>("all")
   // Upcoming vs Past split — drives both the API `when=` query and which
   // status filter chips actually make sense (drafts can't be "past" etc.).
@@ -200,19 +198,9 @@ export default function OrganizerEventsPage() {
   )
 
   const filtered = React.useMemo(() => {
-    return visibleEvents.filter((e) => {
-      if (statusFilter !== "all" && e.approval_status !== statusFilter) return false
-      if (search.trim()) {
-        const q = search.toLowerCase()
-        return (
-          e.title?.toLowerCase().includes(q) ||
-          e.venue_name?.toLowerCase().includes(q) ||
-          e.category?.toLowerCase().includes(q)
-        )
-      }
-      return true
-    })
-  }, [visibleEvents, statusFilter, search])
+    if (statusFilter === "all") return visibleEvents
+    return visibleEvents.filter((e) => e.approval_status === statusFilter)
+  }, [visibleEvents, statusFilter])
 
   // Counts per status for the filter tabs — sourced from the post-draft-filter
   // list so "All" doesn't include hidden drafts.
@@ -249,83 +237,64 @@ export default function OrganizerEventsPage() {
         </Button>
       </div>
 
-      {/* Toolbar — view toggle + search on one row, status filters as a
-          distinct second row. Split into two clearly separated groups
-          (rather than one dense panel) so each control reads at a glance. */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {/* Upcoming / Past toggle — drives the API call. "Past" hides events
-              that have already happened from public listings but keeps them
-              here so organizers can pull analytics, reuse templates, or re-list. */}
-          <div className="inline-flex shrink-0 rounded-lg bg-muted p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("upcoming")
-                setStatusFilter("all")
-              }}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors",
-                viewMode === "upcoming"
-                  ? "bg-card text-primary shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Calendar className="h-3.5 w-3.5" />
-              Upcoming
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("past")
-                setStatusFilter("all")
-              }}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors",
-                viewMode === "past"
-                  ? "bg-card text-primary shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Archive className="h-3.5 w-3.5" />
-              Past events
-              {pastCount !== null && pastCount > 0 && (
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                    viewMode === "past" ? "bg-primary/15 text-primary" : "bg-background text-muted-foreground",
-                  )}
-                >
-                  {pastCount}
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* Search */}
-          <div className="relative sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              placeholder="Search your events…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
-            />
-          </div>
+      {/* Toolbar — one clean bar: Upcoming/Past toggle, then status filters
+          inline after a divider (wraps on mobile instead of stacking into
+          separate rows). */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
+        {/* Upcoming / Past toggle — drives the API call. "Past" hides events
+            that have already happened from public listings but keeps them
+            here so organizers can pull analytics, reuse templates, or re-list. */}
+        <div className="inline-flex shrink-0 rounded-lg bg-muted p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode("upcoming")
+              setStatusFilter("all")
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors",
+              viewMode === "upcoming"
+                ? "bg-card text-primary shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Upcoming
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode("past")
+              setStatusFilter("all")
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors",
+              viewMode === "past"
+                ? "bg-card text-primary shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Archive className="h-3.5 w-3.5" />
+            Past events
+            {pastCount !== null && pastCount > 0 && (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                  viewMode === "past" ? "bg-primary/15 text-primary" : "bg-background text-muted-foreground",
+                )}
+              >
+                {pastCount}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Status filters — only meaningful for upcoming events. For past
             events everything is by definition "Live" (otherwise it wouldn't
-            have run), so the filter row would just be noise. A real
-            segmented control (one active pill, not two overlapping "active"
-            treatments) with the count folded into the label instead of a
-            separate competing badge. */}
+            have run), so this would just be noise. Plain text tabs instead
+            of colored pills — simplest possible active state (color only). */}
         {viewMode === "upcoming" && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
-            <span className="mr-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Status
-            </span>
+          <div className="flex flex-wrap items-center gap-4 border-l border-border pl-3">
             {STATUS_FILTERS.map((f) => {
               const active = statusFilter === f.value
               const n = counts[f.value] ?? 0
@@ -335,16 +304,11 @@ export default function OrganizerEventsPage() {
                   type="button"
                   onClick={() => setStatusFilter(f.value)}
                   className={cn(
-                    "rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                    "text-sm font-medium transition-colors",
+                    active ? "text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {f.label}
-                  <span className={cn("ml-1.5 tabular-nums", active ? "text-primary-foreground/70" : "text-muted-foreground/70")}>
-                    {n}
-                  </span>
+                  {f.label} <span className="tabular-nums">({n})</span>
                 </button>
               )
             })}
@@ -362,7 +326,7 @@ export default function OrganizerEventsPage() {
 
       {/* List */}
       {filtered.length === 0 ? (
-        <EmptyState hasFilters={statusFilter !== "all" || !!search} viewMode={viewMode} />
+        <EmptyState hasFilters={statusFilter !== "all"} viewMode={viewMode} />
       ) : (
         <ul className="space-y-3">
           {filtered.map((event) => (
@@ -577,19 +541,17 @@ function OrganizerEventRow({
 }
 
 function EmptyState({ hasFilters, viewMode }: { hasFilters: boolean; viewMode: ViewMode }) {
+  // "Past" has no status filter UI (it resets to "all" on switch), so
+  // hasFilters never applies there — one message is enough.
   if (viewMode === "past") {
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 p-12 text-center">
         <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <Archive className="h-5 w-5" />
         </span>
-        <h3 className="text-base font-semibold text-foreground">
-          {hasFilters ? "No past events match your search" : "No past events yet"}
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">No past events yet</h3>
         <p className="max-w-sm text-sm text-muted-foreground">
-          {hasFilters
-            ? "Try clearing the search."
-            : "Events you've hosted will land here once their date passes."}
+          Events you&rsquo;ve hosted will land here once their date passes.
         </p>
       </div>
     )
@@ -600,11 +562,11 @@ function EmptyState({ hasFilters, viewMode }: { hasFilters: boolean; viewMode: V
         <Ticket className="h-5 w-5" />
       </span>
       <h3 className="text-base font-semibold text-foreground">
-        {hasFilters ? "No events match your filters" : "No events yet"}
+        {hasFilters ? "No events match this filter" : "No events yet"}
       </h3>
       <p className="max-w-sm text-sm text-muted-foreground">
         {hasFilters
-          ? "Try clearing the search or switching tabs."
+          ? "Try a different status tab."
           : "Create your first event and submit it for review."}
       </p>
       <Button asChild className="mt-2">
