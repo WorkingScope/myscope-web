@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { ExpandableText } from "@/components/ui/expandable-text"
 import { useAuth } from "@/context/AuthContext"
 import { cn } from "@/lib/utils"
 import { getYouTubeEmbedUrl } from "@/lib/youtube"
@@ -575,9 +576,11 @@ export default function EventDetailsPage() {
      {/* About */}
      <section>
       <SectionHeading>About this event</SectionHeading>
-      <p className="mt-3 whitespace-pre-wrap leading-relaxed text-muted-foreground">
-       {event.description || "No description provided."}
-      </p>
+      <ExpandableText
+       className="mt-3"
+       textClassName="leading-relaxed text-muted-foreground"
+       text={event.description || "No description provided."}
+      />
      </section>
 
      {/* Trailer — embedded YouTube iframe so attendees can play the

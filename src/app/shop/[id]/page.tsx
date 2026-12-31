@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { ExpandableText } from "@/components/ui/expandable-text"
 import { useShopCart } from "@/lib/shopCart"
 import { useCartDrawer } from "@/lib/cartDrawer"
 import { cn } from "@/lib/utils"
@@ -111,14 +112,13 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError]     = React.useState("")
   const [activeImage, setActiveImage] = React.useState(0)
+  // 'product' kind: single flat quantity. 'merch': per-variant quantity,
+  // keyed by variant id — mirrors the event ticket picker (Record<ticketTypeId,
+  // qty>), so a buyer can pick several sizes/colors and add them all in one
+  // click instead of one Add-to-cart round-trip per variant.
   const [qty, setQty] = React.useState(1)
+  const [variantQty, setVariantQty] = React.useState<Record<string, number>>({})
   const [justAdded, setJustAdded] = React.useState(false)
-  // Merch only — which size/color variant the buyer picked. null until they
-  // choose one; Add to cart stays disabled until then.
-  const [variantId, setVariantId] = React.useState<string | null>(null)
-  // Switching variants resets quantity rather than carrying over a count
-  // that might exceed the newly-selected variant's stock.
-  React.useEffect(() => { setQty(1) }, [variantId])
   const { add } = useShopCart(product?.organizer_id ?? null)
   const { open: openCartDrawer } = useCartDrawer()
 
@@ -177,14 +177,19 @@ export default function ProductDetailPage() {
     : []
   const cover = images[activeImage] || images[0]
   const isMerch = product.kind === "merch"
-  const selectedVariant = isMerch ? product.variants.find((v) => v.id === variantId) ?? null : null
-  // For 'product', stock_quantity/price are the real fields. For 'merch',
-  // they're a rollup (MIN price / SUM stock across variants) until a
-  // specific variant is picked, then the variant's own values take over.
-  const effectivePrice = selectedVariant ? selectedVariant.price : product.price
-  const effectiveStock = isMerch ? (selectedVariant?.stock_quantity ?? 0) : product.stock_quantity
   const soldOut = product.status === "sold_out" || product.stock_quantity <= 0
-  const canAddToCart = isMerch ? (!!selectedVariant && effectiveStock > 0) : !soldOut
+
+  // Every variant row with qty > 0 — the buyer's selection across however
+  // many sizes/colors they picked, flattened into cart lines only at
+  // add-to-cart time (same pattern as the ticket checkout's derived cart).
+  const variantLines = isMerch
+    ? product.variants
+        .map((v) => ({ variant: v, qty: variantQty[v.id] || 0 }))
+        .filter((l) => l.qty > 0)
+    : []
+  const variantTotalQty = variantLines.reduce((s, l) => s + l.qty, 0)
+  const variantTotalPrice = variantLines.reduce((s, l) => s + Number(l.variant.price) * l.qty, 0)
+  const canAddToCart = isMerch ? variantTotalQty > 0 : !soldOut
 
   return (
     <main className="min-h-screen pt-20 pb-20">
@@ -250,6 +255,176 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
+            {/* Buy CTA — the primary decision, so it sits right under the
+                price instead of after three supporting-info cards. Gated on
+                organizer_id (always present — it's the real FK), never on
+                `organizer` (an enrichment join that can legitimately come
+                back null, e.g. a dangling organizer_id with no
+                organizer_profiles row) — a missing/incomplete brand profile
+                must never hide the ability to actually buy the product. */}
+            {product.organizer_id && (
+              <section className="rounded-xl border border-border bg-card p-4">
+                {/* Merch: one row per variant, each with its own quantity —
+                    mirrors the event ticket picker so a buyer can mix sizes/
+                    colors (e.g. 2× S/Black + 1× M/Red) in a single Add to
+                    cart instead of one round-trip per variant. */}
+                {isMerch && !soldOut && (
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-muted-foreground">Choose options</div>
+                    <div className="divide-y divide-border rounded-lg border border-border">
+                      {product.variants.map((v) => {
+                        const label = [v.size, v.color].filter(Boolean).join(" / ") || "Default"
+                        const out = v.stock_quantity <= 0
+                        const vQty = variantQty[v.id] || 0
+                        const setVQty = (next: number) =>
+                          setVariantQty((prev) => {
+                            const copy = { ...prev }
+                            if (next <= 0) delete copy[v.id]
+                            else copy[v.id] = next
+                            return copy
+                          })
+                        return (
+                          <div key={v.id} className="flex items-center justify-between gap-3 p-3">
+                            <div className="min-w-0">
+                              <div className={cn("text-sm font-medium", out ? "text-muted-foreground/60 line-through" : "text-foreground")}>
+                                {label}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {out ? "Out of stock" : formatMoney(v.price, product.currency)}
+                              </div>
+                            </div>
+                            <div className="inline-flex shrink-0 items-center overflow-hidden rounded-lg border border-border">
+                              <button
+                                type="button"
+                                onClick={() => setVQty(vQty - 1)}
+                                disabled={out || vQty <= 0}
+                                className="p-1.5 text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                                aria-label={`Decrease ${label} quantity`}
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="min-w-8 px-1 text-center text-sm font-medium text-foreground tabular-nums">
+                                {vQty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setVQty(vQty + 1)}
+                                disabled={out || vQty >= v.stock_quantity}
+                                className="p-1.5 text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                                aria-label={`Increase ${label} quantity`}
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <Button
+                      disabled={!canAddToCart}
+                      onClick={() => {
+                        if (!canAddToCart) return
+                        for (const line of variantLines) {
+                          add({
+                            product_id:   product.id,
+                            variant_id:   line.variant.id,
+                            variant_label: [line.variant.size, line.variant.color].filter(Boolean).join(" / "),
+                            organizer_id: product.organizer_id,
+                            title:        product.title,
+                            image:        product.images?.[0] || null,
+                            unit_price:   Number(line.variant.price),
+                            currency:     product.currency,
+                            quantity:     line.qty,
+                            fulfillment:  product.fulfillment,
+                            convenience_fee_enabled: product.convenience_fee_enabled !== false,
+                            convenience_fee_pct: product.convenience_fee_pct ?? null,
+                            koko_enabled: product.koko_enabled !== false,
+                          })
+                        }
+                        setVariantQty({})
+                        setJustAdded(true)
+                        setTimeout(() => setJustAdded(false), 1500)
+                        openCartDrawer()
+                      }}
+                      className="w-full"
+                    >
+                      {justAdded ? (
+                        <><Check className="mr-1.5 h-4 w-4" /> Added</>
+                      ) : variantTotalQty > 0 ? (
+                        <><ShoppingCart className="mr-1.5 h-4 w-4" /> Add {variantTotalQty} to cart &middot; {formatMoney(variantTotalPrice, product.currency)}</>
+                      ) : (
+                        <><ShoppingCart className="mr-1.5 h-4 w-4" /> Add to cart</>
+                      )}
+                    </Button>
+                  </div>
+                )}
+
+                {!isMerch && !soldOut && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="inline-flex items-center overflow-hidden rounded-lg border border-border">
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => Math.max(1, q - 1))}
+                        disabled={qty <= 1}
+                        className="p-2 text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                        aria-label="Decrease quantity"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="min-w-[2ch] px-2 text-center text-sm font-medium text-foreground">
+                        {qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => Math.min(product.stock_quantity, q + 1))}
+                        disabled={qty >= product.stock_quantity}
+                        className="p-2 text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                        aria-label="Increase quantity"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <Button
+                      disabled={!canAddToCart}
+                      onClick={() => {
+                        if (!canAddToCart) return
+                        add({
+                          product_id:   product.id,
+                          variant_id:   null,
+                          variant_label: null,
+                          organizer_id: product.organizer_id,
+                          title:        product.title,
+                          image:        product.images?.[0] || null,
+                          unit_price:   Number(product.price),
+                          currency:     product.currency,
+                          quantity:     qty,
+                          fulfillment:  product.fulfillment,
+                          convenience_fee_enabled: product.convenience_fee_enabled !== false,
+                          convenience_fee_pct: product.convenience_fee_pct ?? null,
+                          koko_enabled: product.koko_enabled !== false,
+                        })
+                        setJustAdded(true)
+                        setTimeout(() => setJustAdded(false), 1500)
+                        openCartDrawer()
+                      }}
+                      className="flex-1 min-w-40"
+                    >
+                      {justAdded ? (
+                        <><Check className="mr-1.5 h-4 w-4" /> Added</>
+                      ) : (
+                        <><ShoppingCart className="mr-1.5 h-4 w-4" /> Add to cart</>
+                      )}
+                    </Button>
+                  </div>
+                )}
+                {soldOut && (
+                  <Button disabled className="w-full">
+                    Sold out
+                  </Button>
+                )}
+              </section>
+            )}
+
             {/* Fulfillment availability — what the organizer offers. Once
                 checkout lands in Phase 2 this is where the buyer picks one.
                 For shop products the pickup point is shown inline; for event
@@ -306,7 +481,7 @@ export default function ProductDetailPage() {
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   About this item
                 </h2>
-                <p className="whitespace-pre-line text-sm text-foreground/90">{product.description}</p>
+                <ExpandableText text={product.description} />
               </section>
             )}
 
@@ -337,122 +512,6 @@ export default function ProductDetailPage() {
                   )}
                 </div>
               </Link>
-            )}
-
-            {/* Buy CTA — Phase 2 cart-driven flow. Login-required checkout
-                lives on the cart page; the product page just stages the add.
-                Gated on organizer_id (always present — it's the real FK),
-                never on `organizer` (an enrichment join that can legitimately
-                come back null, e.g. a dangling organizer_id with no
-                organizer_profiles row) — a missing/incomplete brand profile
-                must never hide the ability to actually buy the product. */}
-            {product.organizer_id && (
-              <section className="rounded-xl border border-border bg-card p-4">
-                {/* Merch: pick a size/color before quantity/add-to-cart even
-                    appear — there's no single "the product" to add until a
-                    variant is chosen. Chips rather than a size×color grid
-                    since variants may not cover every combination. */}
-                {isMerch && !soldOut && (
-                  <div className="mb-3 space-y-1.5">
-                    <div className="text-xs font-medium text-muted-foreground">Choose an option</div>
-                    <div className="flex flex-wrap gap-2">
-                      {product.variants.map((v) => {
-                        const label = [v.size, v.color].filter(Boolean).join(" / ") || "Default"
-                        const out = v.stock_quantity <= 0
-                        return (
-                          <button
-                            key={v.id}
-                            type="button"
-                            disabled={out}
-                            onClick={() => setVariantId(v.id)}
-                            className={cn(
-                              "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
-                              out
-                                ? "cursor-not-allowed border-border/60 text-muted-foreground/50 line-through"
-                                : v.id === variantId
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border text-foreground hover:bg-muted",
-                            )}
-                          >
-                            {label}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    {selectedVariant && (
-                      <div className="pt-1 text-lg font-bold text-foreground">
-                        {formatMoney(effectivePrice, product.currency)}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {!soldOut && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="inline-flex items-center overflow-hidden rounded-lg border border-border">
-                      <button
-                        type="button"
-                        onClick={() => setQty((q) => Math.max(1, q - 1))}
-                        disabled={qty <= 1}
-                        className="p-2 text-foreground transition-colors hover:bg-muted disabled:opacity-40"
-                        aria-label="Decrease quantity"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="min-w-[2ch] px-2 text-center text-sm font-medium text-foreground">
-                        {qty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setQty((q) => Math.min(effectiveStock, q + 1))}
-                        disabled={qty >= effectiveStock}
-                        className="p-2 text-foreground transition-colors hover:bg-muted disabled:opacity-40"
-                        aria-label="Increase quantity"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <Button
-                      disabled={!canAddToCart}
-                      onClick={() => {
-                        if (!canAddToCart) return
-                        add({
-                          product_id:   product.id,
-                          variant_id:   selectedVariant?.id ?? null,
-                          variant_label: selectedVariant
-                            ? [selectedVariant.size, selectedVariant.color].filter(Boolean).join(" / ")
-                            : null,
-                          organizer_id: product.organizer_id,
-                          title:        product.title,
-                          image:        product.images?.[0] || null,
-                          unit_price:   Number(effectivePrice),
-                          currency:     product.currency,
-                          quantity:     qty,
-                          fulfillment:  product.fulfillment,
-                          convenience_fee_enabled: product.convenience_fee_enabled !== false,
-                          convenience_fee_pct: product.convenience_fee_pct ?? null,
-                          koko_enabled: product.koko_enabled !== false,
-                        })
-                        setJustAdded(true)
-                        setTimeout(() => setJustAdded(false), 1500)
-                        openCartDrawer()
-                      }}
-                      className="flex-1 min-w-40"
-                    >
-                      {justAdded ? (
-                        <><Check className="mr-1.5 h-4 w-4" /> Added</>
-                      ) : (
-                        <><ShoppingCart className="mr-1.5 h-4 w-4" /> Add to cart</>
-                      )}
-                    </Button>
-                  </div>
-                )}
-                {soldOut && (
-                  <Button disabled className="w-full">
-                    Sold out
-                  </Button>
-                )}
-              </section>
             )}
 
             {/* Sold by — its own card, same visual weight as "Available via"
