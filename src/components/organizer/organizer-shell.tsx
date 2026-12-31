@@ -60,7 +60,7 @@ function OrganizerShellInner({ children }: { children: React.ReactNode }) {
   // EventManageSidebar too, so this outer shell steps aside the same way.
   const isEventManagePage =
     /^\/organizer\/events\/[^/]+(\/edit|\/merch\/new)?$/.test(pathname ?? "") ||
-    (/^\/organizer\/shop\/[^/]+$/.test(pathname ?? "") && !!searchParams.get("fromEvent"))
+    (/^\/organizer\/shop\/[^/]+(\/edit)?$/.test(pathname ?? "") && !!searchParams.get("fromEvent"))
 
   // The event-manage page owns a full-bleed, edge-to-edge sidebar (not a
   // floating card inside the padded/max-width shell like every other
