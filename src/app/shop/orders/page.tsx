@@ -13,10 +13,22 @@ import {
   Loader2,
   Package,
   ShoppingBag,
+  Trash2,
   Truck,
 } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import {
   formatDate,
   formatMoney,
@@ -230,7 +242,11 @@ export default function MyOrdersPage() {
       ) : (
         <ul className="space-y-4">
           {visible.map((o) => (
-            <OrderCard key={o.id} order={o} />
+            <OrderCard
+              key={o.id}
+              order={o}
+              onDeleted={() => setOrders((prev) => prev.filter((x) => x.id !== o.id))}
+            />
           ))}
         </ul>
       )}
@@ -244,7 +260,7 @@ interface OrderDetailData {
   organizer: OrganizerInfo | null
 }
 
-function OrderCard({ order }: { order: Order }) {
+function OrderCard({ order, onDeleted }: { order: Order; onDeleted: () => void }) {
   const meta = STATUS_META[order.status]
   const summary = order.item_summary
   const heading = summary?.first_title
@@ -258,6 +274,29 @@ function OrderCard({ order }: { order: Order }) {
   const [loadingDetail, setLoadingDetail] = React.useState(false)
   const [detailError, setDetailError] = React.useState("")
   const [payInFlight, setPayInFlight] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
+  const canDelete = order.status === "Pending" || order.status === "Cancelled"
+
+  const handleDelete = async () => {
+    setDeleting(true)
+    try {
+      const res = await fetch(`${API_URL}/api/shop/orders/${order.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      })
+      const data = await res.json()
+      if (!data?.success) {
+        toast.error(data?.message || "Couldn't delete order.")
+        setDeleting(false)
+        return
+      }
+      toast.success("Order deleted.")
+      onDeleted()
+    } catch {
+      toast.error("Network error.")
+      setDeleting(false)
+    }
+  }
 
   const toggleExpanded = async () => {
     const next = !expanded
@@ -386,6 +425,37 @@ function OrderCard({ order }: { order: Order }) {
           </div>
         </div>
       </button>
+
+      {canDelete && (
+        <div className="flex justify-end border-t border-dashed border-border px-4 py-2">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <button
+                type="button"
+                disabled={deleting}
+                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-destructive disabled:opacity-60"
+              >
+                {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                Delete order
+              </button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete this order?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This permanently removes order {order.order_reference} from your history. This can&apos;t be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      )}
 
       {/* Expanded detail panel — dashed top divider continues the tear-off
           ticket motif used by My Events' QR panel. */}
