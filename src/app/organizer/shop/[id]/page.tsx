@@ -17,6 +17,7 @@ import {
   Package,
   Receipt,
   Trash2,
+  Wallet,
 } from "lucide-react"
 import { useOrganizerGuard } from "@/hooks/useOrganizerGuard"
 import { Button } from "@/components/ui/button"
@@ -112,6 +113,29 @@ function EditProductPageInner() {
   const [savedAt, setSavedAt]     = React.useState<number | null>(null)
   const [showDeleteModal, setShowDeleteModal] = React.useState(false)
   const [deleting, setDeleting]   = React.useState(false)
+  const [stats, setStats] = React.useState<{ revenue: number; orderCount: number; pendingFulfillment: number } | null>(null)
+
+  // Order-management summary for this one product — same data the
+  // dedicated Orders page shows, surfaced here too so the organizer sees
+  // "is this selling / does it need fulfilling" without leaving the edit
+  // page. Confirmed-only, matching the orders list's default filter.
+  const fetchStats = React.useCallback(async () => {
+    if (!id) return
+    try {
+      const res = await fetch(`${API_URL}/api/organizer/shop/orders?product_id=${id}`, { credentials: "include" })
+      const data = await res.json()
+      if (!data?.success) return
+      const orders = (data.data?.orders ?? []) as Array<{ status: string; fulfillment_status: string; total_amount: number | string }>
+      const confirmed = orders.filter((o) => o.status === "Confirmed")
+      setStats({
+        revenue: confirmed.reduce((s, o) => s + (Number(o.total_amount) || 0), 0),
+        orderCount: confirmed.length,
+        pendingFulfillment: confirmed.filter((o) => ["pending", "preparing"].includes(o.fulfillment_status)).length,
+      })
+    } catch { /* stats are a nice-to-have, never block the edit form */ }
+  }, [id])
+
+  React.useEffect(() => { fetchStats() }, [fetchStats])
 
   const fetchProduct = React.useCallback(async () => {
     if (!id) return
@@ -388,6 +412,35 @@ function EditProductPageInner() {
           </Button>
         </div>
       </header>
+
+      {/* Order-management summary — same figures the dedicated Orders page
+          shows for this product, surfaced here so "is this selling / does
+          it need fulfilling" doesn't require leaving the edit page.
+          Confirmed-only, matching that page's default filter. */}
+      {stats && (
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Wallet className="h-3.5 w-3.5" /> Revenue
+            </div>
+            <div className="mt-1 text-lg font-semibold text-foreground">
+              {product.currency} {stats.revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </div>
+          <Link href={`/organizer/shop/${product.id}/orders`} className="rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/50">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Receipt className="h-3.5 w-3.5" /> Orders
+            </div>
+            <div className="mt-1 text-lg font-semibold text-foreground">{stats.orderCount}</div>
+          </Link>
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Package className="h-3.5 w-3.5" /> Needs fulfillment
+            </div>
+            <div className="mt-1 text-lg font-semibold text-foreground">{stats.pendingFulfillment}</div>
+          </div>
+        </div>
+      )}
 
       {/* Review-status banners */}
       {product.status === "pending_review" && (
