@@ -42,13 +42,6 @@ interface Order {
   created_at: string
 }
 
-const STATUS_META: Record<OrderStatus, { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }> = {
-  Pending:   { label: "Awaiting payment", variant: "warning" },
-  Confirmed: { label: "Paid",             variant: "success" },
-  Cancelled: { label: "Cancelled",        variant: "outline" },
-  Refunded:  { label: "Refunded",         variant: "destructive" },
-}
-
 const FULFILLMENT_META: Record<FulfillmentStatus, { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }> = {
   pending:    { label: "New",       variant: "warning" },
   preparing:  { label: "Preparing", variant: "warning" },
@@ -58,19 +51,9 @@ const FULFILLMENT_META: Record<FulfillmentStatus, { label: string; variant: "def
   returned:   { label: "Returned",  variant: "destructive" },
 }
 
-type StatusFilter = "all" | OrderStatus
 // Fulfillment filter only meaningful for Paid orders — this is the real
-// day-to-day triage question ("what needs shipping/handing over today"),
-// which the old per-product drill-down deliberately didn't offer.
+// day-to-day triage question ("what needs shipping/handing over today").
 type FulfillmentFilter = "all" | FulfillmentStatus
-
-const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
-  { value: "all",       label: "All" },
-  { value: "Pending",   label: "Awaiting payment" },
-  { value: "Confirmed", label: "Paid" },
-  { value: "Cancelled", label: "Cancelled" },
-  { value: "Refunded",  label: "Refunded" },
-]
 
 const FULFILLMENT_FILTERS: Array<{ value: FulfillmentFilter; label: string }> = [
   { value: "all",       label: "All" },
@@ -105,16 +88,16 @@ export default function OrganizerOrdersPage() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
   const [search, setSearch] = React.useState("")
-  // Default to paid-only — unpaid/cancelled carts aren't real orders to
-  // fulfil; "All" (and the other statuses) stay one click away.
-  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("Confirmed")
   const [fulfillmentFilter, setFulfillmentFilter] = React.useState<FulfillmentFilter>("all")
 
+  // Only Confirmed (payment done) orders are real orders to manage —
+  // unpaid/cancelled/refunded carts never show up here, not even behind a
+  // filter toggle.
   const fetchOrders = React.useCallback(async () => {
     try {
       setLoading(true)
       setError("")
-      const res = await fetch(`${API_URL}/api/organizer/shop/orders`, { credentials: "include" })
+      const res = await fetch(`${API_URL}/api/organizer/shop/orders?status=Confirmed`, { credentials: "include" })
       const data = await res.json()
       if (data?.success) {
         setOrders(data.data?.orders ?? [])
@@ -136,7 +119,6 @@ export default function OrganizerOrdersPage() {
 
   const filtered = React.useMemo(() => {
     let result = orders
-    if (statusFilter !== "all") result = result.filter((o) => o.status === statusFilter)
     if (fulfillmentFilter !== "all") result = result.filter((o) => o.fulfillment_status === fulfillmentFilter)
     if (search.trim()) {
       const q = search.trim().toLowerCase()
@@ -147,20 +129,13 @@ export default function OrganizerOrdersPage() {
       )
     }
     return result
-  }, [orders, statusFilter, fulfillmentFilter, search])
-
-  const statusCounts = React.useMemo(() => {
-    const c: Record<StatusFilter, number> = { all: orders.length, Pending: 0, Confirmed: 0, Cancelled: 0, Refunded: 0 }
-    for (const o of orders) c[o.status] += 1
-    return c
-  }, [orders])
+  }, [orders, fulfillmentFilter, search])
 
   const fulfillmentCounts = React.useMemo(() => {
-    const paid = orders.filter((o) => o.status === "Confirmed")
     const c: Record<FulfillmentFilter, number> = {
-      all: paid.length, pending: 0, preparing: 0, shipped: 0, delivered: 0, picked_up: 0, returned: 0,
+      all: orders.length, pending: 0, preparing: 0, shipped: 0, delivered: 0, picked_up: 0, returned: 0,
     }
-    for (const o of paid) c[o.fulfillment_status] += 1
+    for (const o of orders) c[o.fulfillment_status] += 1
     return c
   }, [orders])
 
@@ -211,8 +186,10 @@ export default function OrganizerOrdersPage() {
         </div>
       )}
 
-      {/* One clean bar: search, then payment-status tabs — same pattern as
-          the Shop and Events toolbars. Plain text tabs, not colored pills. */}
+      {/* One clean bar: search, then fulfillment tabs — same pattern as
+          the Shop and Events toolbars. Plain text tabs, not colored pills.
+          Payment status isn't filterable here — this list is Confirmed
+          (payment done) orders only. */}
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
         <Input
           value={search}
@@ -221,28 +198,6 @@ export default function OrganizerOrdersPage() {
           className="h-9 max-w-xs"
         />
         <div className="flex flex-wrap items-center gap-4 border-l border-border pl-3">
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => { setStatusFilter(f.value); setFulfillmentFilter("all") }}
-              className={cn(
-                "text-sm font-medium transition-colors",
-                statusFilter === f.value ? "text-primary" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {f.label} <span className="tabular-nums">({statusCounts[f.value]})</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Fulfillment triage — only meaningful once orders are paid, which is
-          why it's scoped to the Confirmed set rather than competing with the
-          payment-status row above. */}
-      {statusFilter === "Confirmed" && (
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-3 shadow-sm">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Fulfillment</span>
           {FULFILLMENT_FILTERS.map((f) => (
             <button
               key={f.value}
@@ -257,7 +212,7 @@ export default function OrganizerOrdersPage() {
             </button>
           ))}
         </div>
-      )}
+      </div>
 
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card/40 p-10 text-center">
@@ -267,7 +222,7 @@ export default function OrganizerOrdersPage() {
           </h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
             {orders.length === 0
-              ? "Orders will show up here once buyers start checking out."
+              ? "Confirmed orders will show up here once buyers complete payment."
               : "Try a different status or clear the search."}
           </p>
         </div>
@@ -287,12 +242,9 @@ export default function OrganizerOrdersPage() {
                   <span className="font-mono text-sm font-semibold text-foreground group-hover:text-primary">
                     {o.order_reference}
                   </span>
-                  <Badge variant={STATUS_META[o.status].variant}>{STATUS_META[o.status].label}</Badge>
-                  {o.status === "Confirmed" && (
-                    <Badge variant={FULFILLMENT_META[o.fulfillment_status].variant}>
-                      {FULFILLMENT_META[o.fulfillment_status].label}
-                    </Badge>
-                  )}
+                  <Badge variant={FULFILLMENT_META[o.fulfillment_status].variant}>
+                    {FULFILLMENT_META[o.fulfillment_status].label}
+                  </Badge>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <Calendar className="h-3 w-3" />

@@ -26,6 +26,12 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 // Same flag the event checkout page gates Koko behind — one env var controls
 // Koko availability across both checkout flows.
 const KOKO_ENABLED = process.env.NEXT_PUBLIC_KOKO_ENABLED === "true"
+// Dev-only bypass: Dialog/Koko are real hosted gateways, so testing the
+// normal "Pay" button locally means a full round trip through an external
+// checkout page every time. This button skips straight to the same
+// dev-mark-paid endpoint the order page already exposes, just reachable
+// without needing to survive a real gateway redirect first.
+const IS_DEV = process.env.NODE_ENV !== "production"
 
 interface OrganizerInfo {
   id: string
@@ -256,7 +262,9 @@ export default function CheckoutPage() {
   // Submit: create order on server, then launch Dialog's hosted checkout
   // page. Mirrors event-payment hand-off.
   // -------------------------------------------------------------------------
-  const submit = async () => {
+  const [devSubmitting, setDevSubmitting] = React.useState(false)
+
+  const submit = async (opts?: { devBypass?: boolean }) => {
     setError("")
 
     if (fulfillmentType === "shipping") {
@@ -274,7 +282,8 @@ export default function CheckoutPage() {
       }
     }
 
-    setSubmitting(true)
+    const setBusy = opts?.devBypass ? setDevSubmitting : setSubmitting
+    setBusy(true)
     try {
       // 1) Create the order. Server reserves stock + computes promo.
       const orderRes = await fetch(`${API_URL}/api/checkout/shop`, {
@@ -295,11 +304,29 @@ export default function CheckoutPage() {
       const orderData = await orderRes.json()
       if (!orderData?.success) {
         setError(orderData?.message || "Couldn't create the order.")
-        setSubmitting(false)
+        setBusy(false)
         return
       }
 
       const order = orderData.data.order
+
+      // Dev bypass: skip Koko/Dialog entirely and mark the order paid
+      // directly, same finalize path a real gateway confirmation triggers.
+      if (opts?.devBypass) {
+        const devRes = await fetch(`${API_URL}/api/payments/dev/mark-shop-paid/${order.id}`, {
+          method: "POST",
+          credentials: "include",
+        })
+        const devData = await devRes.json()
+        if (!devData?.success) {
+          setError(devData?.message || "Dev mark-paid failed.")
+          setBusy(false)
+          return
+        }
+        clear()
+        router.push(`/shop/orders/${order.id}`)
+        return
+      }
 
       // 2) Initialize payment for this order with the chosen gateway.
       if (isKoko) {
@@ -351,7 +378,7 @@ export default function CheckoutPage() {
     } catch (err) {
       console.error("Shop checkout submit error:", err)
       setError("Payment failed. Please try again.")
-      setSubmitting(false)
+      setBusy(false)
     }
   }
 
@@ -597,8 +624,8 @@ export default function CheckoutPage() {
               )}
 
               <Button
-                onClick={submit}
-                disabled={submitting || (!supportsShipping && !supportsPickup)}
+                onClick={() => submit()}
+                disabled={submitting || devSubmitting || (!supportsShipping && !supportsPickup)}
                 className="w-full"
               >
                 {submitting ? (
@@ -612,6 +639,22 @@ export default function CheckoutPage() {
                 <Lock className="h-2.5 w-2.5" />
                 {isKoko ? "Buy Now, Pay Later via KOKO" : "Secure payment via Dialog"}
               </p>
+
+              {IS_DEV && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => submit({ devBypass: true })}
+                  disabled={submitting || devSubmitting || (!supportsShipping && !supportsPickup)}
+                  className="w-full border-dashed border-sky-500/50 text-sky-600 hover:bg-sky-500/10 dark:text-sky-400"
+                >
+                  {devSubmitting ? (
+                    <><Loader className="mr-2 h-4 w-4 animate-spin" /> Marking paid...</>
+                  ) : (
+                    "Mark paid (dev, skip gateway)"
+                  )}
+                </Button>
+              )}
             </div>
           </aside>
         </div>
