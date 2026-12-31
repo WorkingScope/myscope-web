@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import toast from "react-hot-toast"
 import {
   AlertCircle,
@@ -28,6 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { cn } from "@/lib/utils"
+import { EventManageSidebar } from "@/components/organizer/event-manage-sidebar"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
@@ -101,7 +103,25 @@ function localizeDateTimeInput(value: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+// Suspense wrapper — useSearchParams() (for ?fromEvent=) bails Next prerender otherwise.
 export default function ShopPromoCodesPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <ShopPromoCodesPageInner />
+    </React.Suspense>
+  )
+}
+
+function ShopPromoCodesPageInner() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  // Set when opened from an event's Shop tab — scopes the product picker and
+  // the code list to just that event's items, and forces every code to name
+  // a specific product (shop_promo_codes has no event_id column, so a
+  // "storefront-wide" code created here would actually apply organizer-wide,
+  // not just to this event — silently wrong. Simplest honest fix: don't
+  // offer that option in this context at all).
+  const fromEvent = searchParams.get("fromEvent")
   const { user, loading: authLoading } = useOrganizerGuard("/organizer/shop/promo-codes")
   const [codes, setCodes] = React.useState<PromoCode[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -141,16 +161,20 @@ export default function ShopPromoCodesPage() {
     }
   }, [user, fetchCodes])
 
-  // Load the organizer's product list for the picker. Drafts/sold-out/archived
-  // are still selectable — an organizer might create a code in advance for a
-  // product that's still a draft, or keep a code attached to a sold-out
-  // product they plan to restock.
+  // Load the product list for the picker — scoped to just this event's items
+  // when opened from an event's Shop tab, otherwise every product the
+  // organizer owns. Drafts/sold-out/archived are still selectable — an
+  // organizer might create a code in advance for a product that's still a
+  // draft, or keep a code attached to a sold-out product they plan to restock.
   React.useEffect(() => {
     if (!user || !["organizer", "superadmin"].includes(user.role || "")) return
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch(`${API_URL}/api/organizer/shop`, { credentials: "include" })
+        const url = fromEvent
+          ? `${API_URL}/api/organizer/shop?eventId=${fromEvent}`
+          : `${API_URL}/api/organizer/shop`
+        const res = await fetch(url, { credentials: "include" })
         const data = await res.json()
         if (!cancelled && data?.success) {
           setProducts((data.data?.products ?? []).map((p: ProductOption) => ({
@@ -160,11 +184,24 @@ export default function ShopPromoCodesPage() {
       } catch { /* picker just stays empty; storefront-wide still works */ }
     })()
     return () => { cancelled = true }
-  }, [user])
+  }, [user, fromEvent])
+
+  // Shop promo codes have no event_id column — they're organizer-scoped,
+  // optionally product-scoped. In event context, show only codes already
+  // tied to one of this event's own products (everything else belongs to a
+  // different product/event and would be noise here).
+  const visibleCodes = React.useMemo(() => {
+    if (!fromEvent) return codes
+    const eventProductIds = new Set(products.map((p) => p.id))
+    return codes.filter((c) => c.product_id && eventProductIds.has(c.product_id))
+  }, [codes, fromEvent, products])
 
   const openNew = () => {
     setEditing(null)
-    setForm(emptyForm)
+    // In event context there's no "all products" option (see visibleCodes
+    // comment), so default to this event's first product rather than
+    // leaving the required field empty.
+    setForm({ ...emptyForm, product_id: fromEvent ? (products[0]?.id ?? "") : "" })
     setShowForm(true)
     setSubmitError("")
   }
@@ -262,10 +299,12 @@ export default function ShopPromoCodesPage() {
     )
   }
 
-  return (
+  const backHref = fromEvent ? `/organizer/events/${fromEvent}?tab=merch` : "/organizer/shop"
+
+  const content = (
     <div className="space-y-6">
       <Link
-        href="/organizer/shop"
+        href={backHref}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
@@ -274,12 +313,16 @@ export default function ShopPromoCodesPage() {
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Shop promo codes</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {fromEvent ? "Promo codes for this event's shop" : "Shop promo codes"}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Storefront-wide codes that apply to your shop. Buyers redeem them at checkout once shop checkout launches.
+            {fromEvent
+              ? "Codes scoped to this event's items. Buyers redeem them at checkout."
+              : "Codes for your shop, storefront-wide or scoped to one product. Buyers redeem them at checkout."}
           </p>
         </div>
-        <Button onClick={openNew} className="inline-flex items-center gap-2">
+        <Button onClick={openNew} className="inline-flex items-center gap-2" disabled={fromEvent ? products.length === 0 : false}>
           <Plus className="h-4 w-4" />
           New code
         </Button>
@@ -292,14 +335,16 @@ export default function ShopPromoCodesPage() {
         </div>
       )}
 
-      {codes.length === 0 ? (
+      {visibleCodes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card/40 p-10 text-center">
           <Tag className="mx-auto h-10 w-10 text-muted-foreground" />
           <h2 className="mt-3 text-lg font-semibold text-foreground">No promo codes yet</h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            Set up codes now so they&apos;re ready when shop checkout launches.
+            Set up a code so it&apos;s ready for buyers at checkout.
           </p>
-          <Button className="mt-4" onClick={openNew}>Create your first code</Button>
+          <Button className="mt-4" onClick={openNew} disabled={fromEvent ? products.length === 0 : false}>
+            Create your first code
+          </Button>
         </div>
       ) : (
         <div className={cn("overflow-hidden", CARD)}>
@@ -316,7 +361,7 @@ export default function ShopPromoCodesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {codes.map((c) => {
+              {visibleCodes.map((c) => {
                 const scopedProduct = c.product_id ? products.find((p) => p.id === c.product_id) : null
                 return (
                   <tr key={c.id} className="hover:bg-muted/30">
@@ -486,21 +531,25 @@ export default function ShopPromoCodesPage() {
               </div>
             </div>
 
-            {/* Optional product scope. Default "All products" → storefront-wide
-                code (existing behavior). Picking a product restricts the code
-                to carts containing that product, and the discount applies to
-                that product's line total only. */}
+            {/* Optional product scope — except in event context, where it's
+                required (see the component-level comment on `fromEvent`):
+                shop_promo_codes has no event_id column, so "all products"
+                would silently mean "this organizer's entire catalog", not
+                "this event's items". Picking a product restricts the code
+                to carts containing that product, and the discount applies
+                to that product's line total only. */}
             <div className="space-y-1.5">
               <label htmlFor="promo-product" className="text-xs font-medium text-muted-foreground">
-                Apply to (optional)
+                Apply to {fromEvent ? "*" : "(optional)"}
               </label>
               <select
                 id="promo-product"
+                required={!!fromEvent}
                 value={form.product_id}
                 onChange={(e) => setForm((f) => ({ ...f, product_id: e.target.value }))}
                 className="w-full rounded-lg border border-border bg-card/30 px-3 py-2 text-sm text-foreground backdrop-blur-md transition-colors focus:border-primary/50 focus:bg-card/50 focus:outline-none"
               >
-                <option value="">All products (storefront-wide)</option>
+                {!fromEvent && <option value="">All products (storefront-wide)</option>}
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title}{p.status !== "published" ? ` (${p.status})` : ""}
@@ -561,4 +610,23 @@ export default function ShopPromoCodesPage() {
       )}
     </div>
   )
+
+  // Opened from an event's Shop tab — same EventManageSidebar shell as the
+  // rest of that event's management pages (see organizer/shop/[id]/page.tsx
+  // for the identical pattern and the organizer-shell.tsx check it relies on).
+  if (fromEvent) {
+    return (
+      <div className="flex">
+        <EventManageSidebar
+          mode="manage"
+          eventId={fromEvent}
+          activeTab="merch"
+          onTabChange={(tab) => router.push(`/organizer/events/${fromEvent}?tab=${tab}`)}
+        />
+        <div className="min-w-0 flex-1 p-4 sm:p-6">{content}</div>
+      </div>
+    )
+  }
+
+  return content
 }

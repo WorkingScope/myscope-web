@@ -696,12 +696,20 @@ function MerchTab({ eventId, eventTitle }: { eventId: string; eventTitle: string
           Items tied to {eventTitle} — shows in the event page's &quot;More from this event&quot; section and under
           its own listing on the public Shop page.
         </p>
-        <Button asChild size="sm" className="shrink-0">
-          <Link href={`/organizer/events/${eventId}/merch/new`}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Add item
-          </Link>
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/organizer/shop/promo-codes?fromEvent=${eventId}`}>
+              <Tag className="mr-1.5 h-3.5 w-3.5" />
+              Promo codes
+            </Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href={`/organizer/events/${eventId}/merch/new`}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add item
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {error && (
