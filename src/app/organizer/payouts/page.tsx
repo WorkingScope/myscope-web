@@ -111,6 +111,11 @@ interface ProductLite {
   title: string
   image: string | null
   status: "draft" | "pending_review" | "published" | "sold_out" | "rejected" | "archived"
+  // 'event_product' items are tied to one of this organizer's events —
+  // shown with a distinct badge + link back to that event's Shop tab so
+  // event-linked and standalone shop revenue never read as the same thing.
+  product_type?: "event_product" | "shop_product"
+  event?: { id: string; title: string | null } | null
 }
 
 interface ProductPayoutEntry {
@@ -357,6 +362,10 @@ export default function OrganizerPayoutsPage() {
           so each row can be requested/removed independently. */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-foreground">Product payouts</h2>
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Every product that&rsquo;s sold — standalone shop items and event-linked merch alike, each labeled so you
+          can tell them apart.
+        </p>
 
         {products.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card/40 p-10 text-center">
@@ -831,11 +840,24 @@ function ProductPayoutCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-base font-semibold text-foreground">{product.title}</h3>
-            <Badge variant="default">Product</Badge>
+            {product.product_type === "event_product" ? (
+              <Badge variant="outline">Event merch</Badge>
+            ) : (
+              <Badge variant="default">Shop product</Badge>
+            )}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Confirmed orders for this product. Request a payout against its net.
-          </p>
+          {product.event ? (
+            <Link
+              href={`/organizer/events/${product.event.id}?tab=merch`}
+              className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            >
+              {product.event.title ?? "View event"} &rarr;
+            </Link>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Confirmed orders for this product. Request a payout against its net.
+            </p>
+          )}
         </div>
 
         <div className="text-right">
