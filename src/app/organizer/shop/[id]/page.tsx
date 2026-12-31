@@ -6,20 +6,25 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
+  Calendar,
   Clock,
   Edit3,
-  ExternalLink,
   Loader,
   MapPin,
   Package,
   Receipt,
+  Truck,
+  User,
   Wallet,
 } from "lucide-react"
 import { useOrganizerGuard } from "@/hooks/useOrganizerGuard"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { ExpandableText } from "@/components/ui/expandable-text"
 import { EventManageSidebar } from "@/components/organizer/event-manage-sidebar"
+import { cn } from "@/lib/utils"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 
@@ -28,6 +33,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
 const CARD = "rounded-2xl bg-card shadow-sm dark:ring-1 dark:ring-white/10"
 
 type ProductStatus = "draft" | "pending_review" | "published" | "sold_out" | "rejected" | "archived"
+type OrderStatus = "Pending" | "Confirmed" | "Cancelled" | "Refunded"
+type FulfillmentStatus = "pending" | "preparing" | "shipped" | "delivered" | "picked_up" | "returned"
 
 interface Variant {
   id: string
@@ -56,6 +63,19 @@ interface Product {
   rejection_reason: string | null
 }
 
+interface Order {
+  id: string
+  order_reference: string
+  status: OrderStatus
+  fulfillment_status: FulfillmentStatus
+  fulfillment_type: "shipping" | "pickup"
+  total_amount: number | string
+  currency: string
+  buyer_email: string | null
+  shipping_address: { name?: string } | null
+  created_at: string
+}
+
 const STATUS_META: Record<
   ProductStatus,
   { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }
@@ -68,10 +88,44 @@ const STATUS_META: Record<
   archived:       { label: "Archived",  variant: "destructive" },
 }
 
+const ORDER_STATUS_META: Record<OrderStatus, { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }> = {
+  Pending:   { label: "Awaiting payment", variant: "warning" },
+  Confirmed: { label: "Paid",             variant: "success" },
+  Cancelled: { label: "Cancelled",        variant: "outline" },
+  Refunded:  { label: "Refunded",         variant: "destructive" },
+}
+
+const FULFILLMENT_META: Record<FulfillmentStatus, { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }> = {
+  pending:    { label: "New",             variant: "warning" },
+  preparing:  { label: "Preparing",       variant: "warning" },
+  shipped:    { label: "Shipped",         variant: "success" },
+  delivered:  { label: "Delivered",       variant: "success" },
+  picked_up:  { label: "Picked up",       variant: "success" },
+  returned:   { label: "Returned",        variant: "destructive" },
+}
+
+// "Open"/"Awaiting payment" deliberately not offered — this is a product's
+// order-management view, not the operational triage queue (that's
+// organizer/shop/orders). Paid-only by default, All and Cancelled one click away.
+type Filter = "all" | OrderStatus
+const FILTERS: Array<{ value: Filter; label: string }> = [
+  { value: "all",       label: "All" },
+  { value: "Confirmed", label: "Paid" },
+  { value: "Cancelled", label: "Cancelled" },
+]
+
 function formatMoney(amount: number | string, currency = "LKR") {
   const n = typeof amount === "number" ? amount : Number(amount)
   if (!Number.isFinite(n)) return `${currency} -`
   return `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+function formatDate(iso: string) {
+  try {
+    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+  } catch {
+    return iso
+  }
 }
 
 // Suspense wrapper — useSearchParams() (for ?fromEvent=) bails Next prerender otherwise.
@@ -98,7 +152,11 @@ function ProductOverviewPageInner() {
   const [variants, setVariants] = React.useState<Variant[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
-  const [stats, setStats] = React.useState<{ revenue: number; orderCount: number; pendingFulfillment: number } | null>(null)
+
+  const [orders, setOrders] = React.useState<Order[]>([])
+  const [ordersLoading, setOrdersLoading] = React.useState(true)
+  const [orderFilter, setOrderFilter] = React.useState<Filter>("Confirmed")
+  const [orderSearch, setOrderSearch] = React.useState("")
 
   React.useEffect(() => {
     if (!id || !user) return
@@ -125,28 +183,56 @@ function ProductOverviewPageInner() {
     return () => { cancelled = true }
   }, [id, user])
 
-  // Order-management summary — revenue, order count, and how many Confirmed
-  // orders still need fulfilling. Confirmed-only, matching the Orders page's
-  // default filter.
+  // Order-management section — embedded directly here rather than behind a
+  // separate "Orders" button, same data this product's orders drill-down
+  // used to show on its own route.
   React.useEffect(() => {
     if (!id || !user) return
     let cancelled = false
     ;(async () => {
       try {
+        setOrdersLoading(true)
         const res = await fetch(`${API_URL}/api/organizer/shop/orders?product_id=${id}`, { credentials: "include" })
         const data = await res.json()
-        if (cancelled || !data?.success) return
-        const orders = (data.data?.orders ?? []) as Array<{ status: string; fulfillment_status: string; total_amount: number | string }>
-        const confirmed = orders.filter((o) => o.status === "Confirmed")
-        setStats({
-          revenue: confirmed.reduce((s, o) => s + (Number(o.total_amount) || 0), 0),
-          orderCount: confirmed.length,
-          pendingFulfillment: confirmed.filter((o) => ["pending", "preparing"].includes(o.fulfillment_status)).length,
-        })
-      } catch { /* stats are a nice-to-have, never block the page */ }
+        if (cancelled) return
+        if (data?.success) setOrders(data.data?.orders ?? [])
+      } catch { /* non-fatal, product details above still render */ }
+      finally { if (!cancelled) setOrdersLoading(false) }
     })()
     return () => { cancelled = true }
   }, [id, user])
+
+  const filteredOrders = React.useMemo(() => {
+    let result = orders
+    if (orderFilter !== "all") result = result.filter((o) => o.status === orderFilter)
+    if (orderSearch.trim()) {
+      const q = orderSearch.trim().toLowerCase()
+      result = result.filter((o) =>
+        o.order_reference.toLowerCase().includes(q) ||
+        o.buyer_email?.toLowerCase().includes(q) ||
+        o.shipping_address?.name?.toLowerCase().includes(q),
+      )
+    }
+    return result
+  }, [orders, orderFilter, orderSearch])
+
+  const orderCounts = React.useMemo(() => ({
+    all: orders.length,
+    Pending: orders.filter((o) => o.status === "Pending").length,
+    Confirmed: orders.filter((o) => o.status === "Confirmed").length,
+    Cancelled: orders.filter((o) => o.status === "Cancelled").length,
+    Refunded: orders.filter((o) => o.status === "Refunded").length,
+  } satisfies Record<Filter, number>), [orders])
+
+  const confirmedOrders = React.useMemo(() => orders.filter((o) => o.status === "Confirmed"), [orders])
+  const revenue = React.useMemo(
+    () => confirmedOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0),
+    [confirmedOrders],
+  )
+  const pendingFulfillment = React.useMemo(
+    () => confirmedOrders.filter((o) => ["pending", "preparing"].includes(o.fulfillment_status)).length,
+    [confirmedOrders],
+  )
 
   if (authLoading || loading) {
     return (
@@ -194,27 +280,12 @@ function ProductOverviewPageInner() {
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Product overview and order management.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/organizer/shop/${product.id}/orders`} className="inline-flex items-center gap-1">
-              <Receipt className="h-3.5 w-3.5" />
-              Orders
-            </Link>
-          </Button>
-          {product.status === "published" && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/shop/${product.id}`} target="_blank" className="inline-flex items-center gap-1">
-                View public <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          )}
-          <Button asChild size="sm">
-            <Link href={editHref} className="inline-flex items-center gap-1">
-              <Edit3 className="h-3.5 w-3.5" />
-              Edit product
-            </Link>
-          </Button>
-        </div>
+        <Button asChild size="sm">
+          <Link href={editHref} className="inline-flex items-center gap-1">
+            <Edit3 className="h-3.5 w-3.5" />
+            Edit product
+          </Link>
+        </Button>
       </header>
 
       {/* Review-status banners — same context the Edit page shows, useful
@@ -243,31 +314,26 @@ function ProductOverviewPageInner() {
         </div>
       )}
 
-      {/* Order-management summary */}
-      {stats && (
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl border border-border bg-card p-3">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Wallet className="h-3.5 w-3.5" /> Revenue
-            </div>
-            <div className="mt-1 text-lg font-semibold text-foreground">
-              {product.currency} {stats.revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-border bg-card p-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Wallet className="h-3.5 w-3.5" /> Revenue
           </div>
-          <Link href={`/organizer/shop/${product.id}/orders`} className="rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/50">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Receipt className="h-3.5 w-3.5" /> Orders
-            </div>
-            <div className="mt-1 text-lg font-semibold text-foreground">{stats.orderCount}</div>
-          </Link>
-          <div className="rounded-xl border border-border bg-card p-3">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Package className="h-3.5 w-3.5" /> Needs fulfillment
-            </div>
-            <div className="mt-1 text-lg font-semibold text-foreground">{stats.pendingFulfillment}</div>
-          </div>
+          <div className="mt-1 text-lg font-semibold text-foreground">{formatMoney(revenue, product.currency)}</div>
         </div>
-      )}
+        <div className="rounded-xl border border-border bg-card p-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Receipt className="h-3.5 w-3.5" /> Orders
+          </div>
+          <div className="mt-1 text-lg font-semibold text-foreground">{confirmedOrders.length}</div>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-3">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Package className="h-3.5 w-3.5" /> Needs fulfillment
+          </div>
+          <div className="mt-1 text-lg font-semibold text-foreground">{pendingFulfillment}</div>
+        </div>
+      </div>
 
       {/* Read-only product summary — details live on the Edit page now;
           this is just enough context to recognize the listing at a glance. */}
@@ -328,6 +394,94 @@ function ProductOverviewPageInner() {
                 )
               })}
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* Order management — embedded here rather than behind a separate
+          "Orders" button/page. Click an order to open its full detail view
+          (organizer/shop/orders/[id]) and update fulfillment status there. */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">Orders</h2>
+
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
+          <Input
+            value={orderSearch}
+            onChange={(e) => setOrderSearch(e.target.value)}
+            placeholder="Search by order, buyer name or email..."
+            className="h-9 max-w-xs"
+          />
+          <div className="flex flex-wrap items-center gap-4 border-l border-border pl-3">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => setOrderFilter(f.value)}
+                className={cn(
+                  "text-sm font-medium transition-colors",
+                  orderFilter === f.value ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {f.label} <span className="tabular-nums">({orderCounts[f.value]})</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {ordersLoading ? (
+          <div className="flex min-h-[20vh] items-center justify-center">
+            <Loader className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-card/40 p-10 text-center">
+            <Receipt className="mx-auto h-10 w-10 text-muted-foreground" />
+            <h3 className="mt-3 text-sm font-semibold text-foreground">
+              {orders.length === 0 ? "No orders yet" : "Nothing matches that filter"}
+            </h3>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredOrders.map((o) => (
+              <Link
+                key={o.id}
+                href={`/organizer/shop/orders/${o.id}`}
+                className={cn("group flex flex-wrap items-center gap-4 p-4 transition-colors hover:ring-primary/40", CARD)}
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                  {o.fulfillment_type === "shipping" ? <Truck className="h-4 w-4" /> : <Package className="h-4 w-4" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-semibold text-foreground group-hover:text-primary">
+                      {o.order_reference}
+                    </span>
+                    <Badge variant={ORDER_STATUS_META[o.status].variant}>{ORDER_STATUS_META[o.status].label}</Badge>
+                    {o.status === "Confirmed" && (
+                      <Badge variant={FULFILLMENT_META[o.fulfillment_status].variant}>
+                        {FULFILLMENT_META[o.fulfillment_status].label}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <Calendar className="h-3 w-3" />
+                    <span>{formatDate(o.created_at)}</span>
+                    {o.shipping_address?.name && (
+                      <>
+                        <span>·</span>
+                        <User className="h-3 w-3" />
+                        <span>{o.shipping_address.name}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-sm font-semibold text-foreground">
+                    {formatMoney(o.total_amount, o.currency)}
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
+                </div>
+              </Link>
+            ))}
           </div>
         )}
       </div>
