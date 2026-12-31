@@ -93,15 +93,26 @@ const FULFILLMENT_LABEL: Record<FulfillmentStatus, string> = {
   returned:   "Returned",
 }
 
-// Allowed next statuses per current status; mirrors the backend transitions
-// table so the buttons match what the API accepts.
-const TRANSITIONS: Record<FulfillmentStatus, FulfillmentStatus[]> = {
-  pending:    ["preparing", "shipped", "picked_up", "returned"],
-  preparing:  ["shipped", "picked_up", "returned"],
-  shipped:    ["delivered", "returned"],
-  delivered:  ["returned"],
-  picked_up:  ["returned"],
-  returned:   [],
+// Allowed next statuses per current status, keyed by fulfillment_type first
+// — mirrors the backend transitions table so the buttons match what the API
+// accepts. "Shipped"/"Delivered" only make sense for shipping orders,
+// "Picked up" only for pickup orders — offering the wrong one let a pickup
+// order get marked "Shipped", which the buyer's progress stepper (filtered
+// by fulfillment_type) then had no step for.
+const TRANSITIONS: Record<"shipping" | "pickup", Partial<Record<FulfillmentStatus, FulfillmentStatus[]>>> = {
+  shipping: {
+    pending:    ["preparing", "shipped", "returned"],
+    preparing:  ["shipped", "returned"],
+    shipped:    ["delivered", "returned"],
+    delivered:  ["returned"],
+    returned:   [],
+  },
+  pickup: {
+    pending:    ["preparing", "picked_up", "returned"],
+    preparing:  ["picked_up", "returned"],
+    picked_up:  ["returned"],
+    returned:   [],
+  },
 }
 
 function formatMoney(amount: number | string, currency = "LKR") {
@@ -205,7 +216,7 @@ export default function OrganizerOrderDetailPage() {
   }
 
   const meta = STATUS_META[order.status]
-  const nextStatuses = TRANSITIONS[order.fulfillment_status] || []
+  const nextStatuses = TRANSITIONS[order.fulfillment_type]?.[order.fulfillment_status] || []
 
   return (
     <div className="space-y-6">
