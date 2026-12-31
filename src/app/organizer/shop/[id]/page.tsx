@@ -88,13 +88,6 @@ const STATUS_META: Record<
   archived:       { label: "Archived",  variant: "destructive" },
 }
 
-const ORDER_STATUS_META: Record<OrderStatus, { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }> = {
-  Pending:   { label: "Awaiting payment", variant: "warning" },
-  Confirmed: { label: "Paid",             variant: "success" },
-  Cancelled: { label: "Cancelled",        variant: "outline" },
-  Refunded:  { label: "Refunded",         variant: "destructive" },
-}
-
 const FULFILLMENT_META: Record<FulfillmentStatus, { label: string; variant: "default" | "warning" | "success" | "destructive" | "outline" }> = {
   pending:    { label: "New",             variant: "warning" },
   preparing:  { label: "Preparing",       variant: "warning" },
@@ -103,16 +96,6 @@ const FULFILLMENT_META: Record<FulfillmentStatus, { label: string; variant: "def
   picked_up:  { label: "Picked up",       variant: "success" },
   returned:   { label: "Returned",        variant: "destructive" },
 }
-
-// "Open"/"Awaiting payment" deliberately not offered — this is a product's
-// order-management view, not the operational triage queue (that's
-// organizer/shop/orders). Paid-only by default, All and Cancelled one click away.
-type Filter = "all" | OrderStatus
-const FILTERS: Array<{ value: Filter; label: string }> = [
-  { value: "all",       label: "All" },
-  { value: "Confirmed", label: "Paid" },
-  { value: "Cancelled", label: "Cancelled" },
-]
 
 function formatMoney(amount: number | string, currency = "LKR") {
   const n = typeof amount === "number" ? amount : Number(amount)
@@ -155,7 +138,6 @@ function ProductOverviewPageInner() {
 
   const [orders, setOrders] = React.useState<Order[]>([])
   const [ordersLoading, setOrdersLoading] = React.useState(true)
-  const [orderFilter, setOrderFilter] = React.useState<Filter>("Confirmed")
   const [orderSearch, setOrderSearch] = React.useState("")
 
   React.useEffect(() => {
@@ -185,14 +167,15 @@ function ProductOverviewPageInner() {
 
   // Order-management section — embedded directly here rather than behind a
   // separate "Orders" button, same data this product's orders drill-down
-  // used to show on its own route.
+  // used to show on its own route. Confirmed (payment done) only — unpaid
+  // and cancelled carts aren't real orders to manage.
   React.useEffect(() => {
     if (!id || !user) return
     let cancelled = false
     ;(async () => {
       try {
         setOrdersLoading(true)
-        const res = await fetch(`${API_URL}/api/organizer/shop/orders?product_id=${id}`, { credentials: "include" })
+        const res = await fetch(`${API_URL}/api/organizer/shop/orders?product_id=${id}&status=Confirmed`, { credentials: "include" })
         const data = await res.json()
         if (cancelled) return
         if (data?.success) setOrders(data.data?.orders ?? [])
@@ -203,35 +186,22 @@ function ProductOverviewPageInner() {
   }, [id, user])
 
   const filteredOrders = React.useMemo(() => {
-    let result = orders
-    if (orderFilter !== "all") result = result.filter((o) => o.status === orderFilter)
-    if (orderSearch.trim()) {
-      const q = orderSearch.trim().toLowerCase()
-      result = result.filter((o) =>
-        o.order_reference.toLowerCase().includes(q) ||
-        o.buyer_email?.toLowerCase().includes(q) ||
-        o.shipping_address?.name?.toLowerCase().includes(q),
-      )
-    }
-    return result
-  }, [orders, orderFilter, orderSearch])
+    if (!orderSearch.trim()) return orders
+    const q = orderSearch.trim().toLowerCase()
+    return orders.filter((o) =>
+      o.order_reference.toLowerCase().includes(q) ||
+      o.buyer_email?.toLowerCase().includes(q) ||
+      o.shipping_address?.name?.toLowerCase().includes(q),
+    )
+  }, [orders, orderSearch])
 
-  const orderCounts = React.useMemo(() => ({
-    all: orders.length,
-    Pending: orders.filter((o) => o.status === "Pending").length,
-    Confirmed: orders.filter((o) => o.status === "Confirmed").length,
-    Cancelled: orders.filter((o) => o.status === "Cancelled").length,
-    Refunded: orders.filter((o) => o.status === "Refunded").length,
-  } satisfies Record<Filter, number>), [orders])
-
-  const confirmedOrders = React.useMemo(() => orders.filter((o) => o.status === "Confirmed"), [orders])
   const revenue = React.useMemo(
-    () => confirmedOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0),
-    [confirmedOrders],
+    () => orders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0),
+    [orders],
   )
   const pendingFulfillment = React.useMemo(
-    () => confirmedOrders.filter((o) => ["pending", "preparing"].includes(o.fulfillment_status)).length,
-    [confirmedOrders],
+    () => orders.filter((o) => ["pending", "preparing"].includes(o.fulfillment_status)).length,
+    [orders],
   )
 
   if (authLoading || loading) {
@@ -325,7 +295,7 @@ function ProductOverviewPageInner() {
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Receipt className="h-3.5 w-3.5" /> Orders
           </div>
-          <div className="mt-1 text-lg font-semibold text-foreground">{confirmedOrders.length}</div>
+          <div className="mt-1 text-lg font-semibold text-foreground">{orders.length}</div>
         </div>
         <div className="rounded-xl border border-border bg-card p-3">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -411,21 +381,6 @@ function ProductOverviewPageInner() {
             placeholder="Search by order, buyer name or email..."
             className="h-9 max-w-xs"
           />
-          <div className="flex flex-wrap items-center gap-4 border-l border-border pl-3">
-            {FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                onClick={() => setOrderFilter(f.value)}
-                className={cn(
-                  "text-sm font-medium transition-colors",
-                  orderFilter === f.value ? "text-primary" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f.label} <span className="tabular-nums">({orderCounts[f.value]})</span>
-              </button>
-            ))}
-          </div>
         </div>
 
         {ordersLoading ? (
@@ -436,7 +391,7 @@ function ProductOverviewPageInner() {
           <div className="rounded-xl border border-dashed border-border bg-card/40 p-10 text-center">
             <Receipt className="mx-auto h-10 w-10 text-muted-foreground" />
             <h3 className="mt-3 text-sm font-semibold text-foreground">
-              {orders.length === 0 ? "No orders yet" : "Nothing matches that filter"}
+              {orders.length === 0 ? "No orders yet" : "Nothing matches that search"}
             </h3>
           </div>
         ) : (
@@ -455,12 +410,9 @@ function ProductOverviewPageInner() {
                     <span className="font-mono text-sm font-semibold text-foreground group-hover:text-primary">
                       {o.order_reference}
                     </span>
-                    <Badge variant={ORDER_STATUS_META[o.status].variant}>{ORDER_STATUS_META[o.status].label}</Badge>
-                    {o.status === "Confirmed" && (
-                      <Badge variant={FULFILLMENT_META[o.fulfillment_status].variant}>
-                        {FULFILLMENT_META[o.fulfillment_status].label}
-                      </Badge>
-                    )}
+                    <Badge variant={FULFILLMENT_META[o.fulfillment_status].variant}>
+                      {FULFILLMENT_META[o.fulfillment_status].label}
+                    </Badge>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <Calendar className="h-3 w-3" />
