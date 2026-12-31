@@ -52,6 +52,11 @@ function OrderDetailInner() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
   const [payInFlight, setPayInFlight] = React.useState(false)
+  const [devMarkingPaid, setDevMarkingPaid] = React.useState(false)
+  // Tiny convenience for local dev so we don't have to run ngrok to test the
+  // payment-confirmed flow — mirrors bookings/event/[id]/page.tsx's own dev
+  // button. Backend gates the endpoint on NODE_ENV !== production.
+  const isDev = process.env.NODE_ENV !== "production"
 
   React.useEffect(() => {
     if (authLoading) return
@@ -117,6 +122,28 @@ function OrderDetailInner() {
     }
   }
 
+  const handleDevMarkPaid = async () => {
+    if (!order) return
+    if (!confirm("Simulate a successful payment for this order? (Dev only)")) return
+    setDevMarkingPaid(true)
+    try {
+      const res = await fetch(`${API_URL}/api/payments/dev/mark-shop-paid/${order.id}`, {
+        method: "POST",
+        credentials: "include",
+      })
+      const data = await res.json()
+      if (!data?.success) {
+        toast.error(data?.message || "Failed to mark as paid.")
+        return
+      }
+      await load()
+    } catch {
+      toast.error("Network error.")
+    } finally {
+      setDevMarkingPaid(false)
+    }
+  }
+
   if (authLoading || loading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
@@ -179,11 +206,27 @@ function OrderDetailInner() {
           </div>
 
           {order.status === "Pending" && order.payment_status !== "Completed" && (
-            <Button onClick={retryPayment} disabled={payInFlight}>
-              {payInFlight
-                ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Redirecting...</>
-                : <><CreditCard className="mr-2 h-4 w-4" /> Complete payment</>}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button onClick={retryPayment} disabled={payInFlight}>
+                {payInFlight
+                  ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Redirecting...</>
+                  : <><CreditCard className="mr-2 h-4 w-4" /> Complete payment</>}
+              </Button>
+              {isDev && (
+                <button
+                  type="button"
+                  onClick={handleDevMarkPaid}
+                  disabled={devMarkingPaid}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-600 disabled:opacity-50 hover:bg-sky-500/15 dark:text-sky-400"
+                  title="Local-dev only: simulate a payment success without going through the gateway"
+                >
+                  {devMarkingPaid
+                    ? <Loader className="h-3.5 w-3.5 animate-spin" />
+                    : <CheckCircle2 className="h-3.5 w-3.5" />}
+                  {devMarkingPaid ? "Confirming…" : "Mark paid (dev)"}
+                </button>
+              )}
+            </div>
           )}
         </header>
 
