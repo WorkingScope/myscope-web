@@ -393,7 +393,7 @@ export default function CheckoutPage() {
   if (cart.length === 0) return null
 
   return (
-    <main className="min-h-screen pt-24 pb-20">
+    <main className="min-h-screen pt-20 pb-20">
       <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8">
         <Link
           href="/shop/cart"
