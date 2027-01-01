@@ -17,13 +17,13 @@ const MESSAGES = [
 export function AnnouncementBar() {
   return (
     <div className="w-full overflow-hidden bg-[oklch(0.37_0.17_302)] text-white dark:bg-foreground dark:text-[oklch(0.33_0.16_302)]">
-      <div className="flex w-max animate-marquee whitespace-nowrap py-2 hover:paused">
+      <div className="flex w-max animate-marquee whitespace-nowrap py-2.5 hover:paused">
         {/* Two identical sets back-to-back for the seamless -50% loop. */}
         {[0, 1].map((copy) => (
           <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1 || undefined}>
             {MESSAGES.map((msg, i) => (
               <span key={`${copy}-${i}`} className="flex items-center">
-                <span className="text-[11px] font-semibold uppercase tracking-wider sm:text-xs">
+                <span className="text-[11px] leading-relaxed font-semibold uppercase tracking-wider sm:text-xs">
                   {msg}
                 </span>
                 <span className="mx-5 opacity-50" aria-hidden>
